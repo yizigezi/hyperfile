@@ -144,7 +144,7 @@ export default {
       }
     },
     openPlayer(startMs) {
-      // 14th optional native argument selects stretch (1) or preserve-aspect (0).
+      // 15th native argument selects stretch (1) or preserve-aspect (0).
       const rect = VIDEO_FB_RECT
       const result = this.player.open(
         this.filePath, startMs || 0, this.durationMs || 0, 24, 1,
