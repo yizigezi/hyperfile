@@ -27,7 +27,8 @@
     "build:native:arm64": "bash tools/build-httpd.sh arm64",
     "build:native": "npm run build:native:armv7 && npm run build:native:arm64",
     "check": "aiot-cli check",
-    "check:beta": "aiot-cli check -b"
+    "check:beta": "aiot-cli check -b",
+    "build:native:video": "bash tools/build-video-player.sh"
   },
   "keywords": [
     "iot",
