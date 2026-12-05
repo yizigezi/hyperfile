@@ -39,7 +39,7 @@
       </div>
     </template>
 
-    <template slot="overlay">
+    <template slot="dialog">
     <!-- 目录（小说章节自动生成） -->
     <div class="reader-panel-mask" v-if="tocVisible" @click="tocVisible = false">
       <div class="toc-panel" @click.stop>
