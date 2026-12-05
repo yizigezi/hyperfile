@@ -1,22 +1,26 @@
 <template>
-  <div class="reader-page" :style="{flexDirection: 'row'}">
-    <div class="left-rail">
+  <PageFrame>
+    <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
+    </template>
+    <template slot="left">
       <div class="rail-button rail-button-accent" @click="togglePlayback">
         <text class="video-rail-label">{{ playing ? '暂停' : '播放' }}</text>
       </div>
       <text class="rail-progress">{{ fileName || '视频' }}</text>
       <text class="rail-progress">{{ timeText }}</text>
-    </div>
+    </template>
 
+    <template slot="center">
     <div class="center-content video-center">
       <text v-if="!started && !error" class="video-message">正在初始化播放器…</text>
       <text v-else-if="error" class="video-message">{{ error }}</text>
     </div>
+    </template>
 
-    <div class="right-rail">
+    <template slot="right">
       <div class="rail-button" @click="seekBy(-10000)">
         <text class="video-rail-label">-10s</text>
       </div>
@@ -26,13 +30,16 @@
       <div class="rail-button rail-button-accent" @click="stopPlayback">
         <text class="video-rail-label">停止</text>
       </div>
-    </div>
-  </div>
+    </template>
+  </PageFrame>
 </template>
 
 <script>
+import PageFrame from '../../components/PageFrame.vue'
+
 export default {
   name: 'video-player',
+  components: { PageFrame },
   data() {
     return {
       filePath: '',
