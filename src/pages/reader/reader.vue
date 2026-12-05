@@ -101,11 +101,6 @@
 
 <script>
 import PageFrame from '../../components/PageFrame.vue'
-import { fs }    </div>
-  </div>
-</template>
-
-<script>
 import { fs } from '../../utils/FileSystem/FileSystem.js'
 import { buildPages, buildPagesNative, chapterIndexOf } from '../../utils/JsPagination.js'
 import { parseBookFile } from '../../utils/BookFormats.js'
