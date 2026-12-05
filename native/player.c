@@ -527,6 +527,13 @@ static void ensure_pipe_max_raised(void) {
     }
 }
 
+/* HTTP reconnect options belong to FFmpeg's HTTP protocol and are invalid for local files. */
+static int is_http_url(const char *input) {
+    return input &&
+        (strncmp(input, "http://", 7) == 0 ||
+         strncmp(input, "https://", 8) == 0);
+}
+
 static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     int vpipe[2] = { -1, -1 };
     int apipe[2] = { -1, -1 };
@@ -659,18 +666,17 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             argv[i++] = "65536";
             argv[i++] = "-analyzeduration";
             argv[i++] = "5000000";
-            argv[i++] = "-rw_timeout";
-            /* v2.2.5：保持 15s。曾试 8s（想"在缓冲窗口内就发现断档"），但实测证明**重启是破坏性的**：
-             * 重启会丢掉已下好的 ~20s 缓冲，若断档仍在（涓流），新 ffmpeg 反而在探流阶段饿死。
-             * 满断档本来就由 20s 缓冲吸收（缓冲有数据时画面照常播、漂移不涨），rw_timeout 只是
-             * "断档确实持续"的确认 → 越晚确认越好（给网络恢复留时间）→ 与缓冲同量级 15s 最合适。 */
-            argv[i++] = "15000000";
-            argv[i++] = "-reconnect";
-            argv[i++] = "1"; /* v1.9.3：CDN 断流协议级重连（Range 续传），修"视频/音频进程中途退出" */
-            argv[i++] = "-reconnect_streamed";
-            argv[i++] = "1";
-            argv[i++] = "-reconnect_delay_max";
-            argv[i++] = "10";
+            if (is_http_url(s->input)) {
+                argv[i++] = "-rw_timeout";
+                /* v2.2.5：HTTP 断流超时与预取缓冲同量级，避免弱网过早重启。 */
+                argv[i++] = "15000000";
+                argv[i++] = "-reconnect";
+                argv[i++] = "1";
+                argv[i++] = "-reconnect_streamed";
+                argv[i++] = "1";
+                argv[i++] = "-reconnect_delay_max";
+                argv[i++] = "10";
+            }
             argv[i++] = "-thread_queue_size";
             argv[i++] = AV_PREFETCH_PACKETS_VIDEO_STR; /* v2.2.0 输入线程预取压缩包（≈15~25s） */
             argv[i++] = "-ss";
@@ -684,14 +690,16 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
                 argv[i++] = "65536";
                 argv[i++] = "-analyzeduration";
                 argv[i++] = "5000000";
-                argv[i++] = "-rw_timeout";
-                argv[i++] = "15000000";
-                argv[i++] = "-reconnect";
-                argv[i++] = "1";
-                argv[i++] = "-reconnect_streamed";
-                argv[i++] = "1";
-                argv[i++] = "-reconnect_delay_max";
-                argv[i++] = "10";
+                if (is_http_url(s->audio_input)) {
+                    argv[i++] = "-rw_timeout";
+                    argv[i++] = "15000000";
+                    argv[i++] = "-reconnect";
+                    argv[i++] = "1";
+                    argv[i++] = "-reconnect_streamed";
+                    argv[i++] = "1";
+                    argv[i++] = "-reconnect_delay_max";
+                    argv[i++] = "10";
+                }
                 argv[i++] = "-thread_queue_size";
             argv[i++] = AV_PREFETCH_PACKETS_AUDIO_STR; /* v2.2.0 音轨独立预取（≈18s） */
                 argv[i++] = "-ss";
@@ -757,14 +765,16 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             argv[i++] = "65536";
             argv[i++] = "-analyzeduration";
             argv[i++] = "5000000";
-            argv[i++] = "-rw_timeout";
-            argv[i++] = "15000000"; /* v2.2.5：同上（与 20s 缓冲同量级；早退会白丢缓冲） */
-            argv[i++] = "-reconnect";
-            argv[i++] = "1"; /* v1.9.3：CDN 断流协议级重连（Range 续传） */
-            argv[i++] = "-reconnect_streamed";
-            argv[i++] = "1";
-            argv[i++] = "-reconnect_delay_max";
-            argv[i++] = "10";
+            if (is_http_url(s->input)) {
+                argv[i++] = "-rw_timeout";
+                argv[i++] = "15000000"; /* HTTP 断流超时 */
+                argv[i++] = "-reconnect";
+                argv[i++] = "1";
+                argv[i++] = "-reconnect_streamed";
+                argv[i++] = "1";
+                argv[i++] = "-reconnect_delay_max";
+                argv[i++] = "10";
+            }
             if (s->user_agent[0]) {
                 argv[i++] = "-user_agent";
                 argv[i++] = s->user_agent;
@@ -902,14 +912,16 @@ static int spawn_ffaudio(struct session *s) {
         argv[i++] = "65536";
         argv[i++] = "-analyzeduration";
         argv[i++] = "5000000";
-        argv[i++] = "-rw_timeout";
-        argv[i++] = "15000000";
-        argv[i++] = "-reconnect";
-        argv[i++] = "1"; /* v1.9.3：音频轨断流重连（soak 末段实测过 CDN 断流杀进程） */
-        argv[i++] = "-reconnect_streamed";
-        argv[i++] = "1";
-        argv[i++] = "-reconnect_delay_max";
-        argv[i++] = "10";
+        if (is_http_url(s->audio_input)) {
+            argv[i++] = "-rw_timeout";
+            argv[i++] = "15000000";
+            argv[i++] = "-reconnect";
+            argv[i++] = "1"; /* HTTP 音频轨断流重连 */
+            argv[i++] = "-reconnect_streamed";
+            argv[i++] = "1";
+            argv[i++] = "-reconnect_delay_max";
+            argv[i++] = "10";
+        }
         argv[i++] = "-thread_queue_size";
         argv[i++] = AV_PREFETCH_PACKETS_AUDIO_STR; /* v2.2.0 音轨独立预取（≈18s） */
         argv[i++] = "-ss";
