@@ -30,6 +30,32 @@
       <div class="rail-button rail-button-accent" @click="stopPlayback">
         <text class="video-rail-label">停止</text>
       </div>
+      <div class="video-settings-button" @click="settingsVisible = true">
+        <text class="video-rail-label">设置</text>
+      </div>
+    </template>
+
+    <template slot="dialog">
+      <div class="dialog-mask page-frame-dialog-mask" v-if="settingsVisible" @click="settingsVisible = false">
+        <div class="dialog-card video-settings-card" @click.stop>
+          <div class="reader-panel-header" :style="{flexDirection: 'row'}">
+            <text class="dialog-title">播放设置</text>
+            <div class="reader-panel-close" @click="settingsVisible = false">
+              <image class="material-icon" src="/assets/icons/close.png" />
+            </div>
+          </div>
+          <text class="video-setting-label">画面比例</text>
+          <div class="segment video-aspect-options">
+            <div :class="aspectMode === 'stretch' ? 'segment-item-active' : 'segment-item'" @click="changeAspectMode('stretch')">
+              <text :class="aspectMode === 'stretch' ? 'segment-text-active' : 'segment-text'">拉伸填满</text>
+            </div>
+            <div :class="aspectMode === 'contain' ? 'segment-item-active' : 'segment-item'" @click="changeAspectMode('contain')">
+              <text :class="aspectMode === 'contain' ? 'segment-text-active' : 'segment-text'">保持原比例</text>
+            </div>
+          </div>
+          <text class="dialog-description">保持原比例时，画面可能出现黑边；拉伸填满会铺满播放区域。</text>
+        </div>
+      </div>
     </template>
   </PageFrame>
 </template>
@@ -38,9 +64,9 @@
 import PageFrame from '../../components/PageFrame.vue'
 
 // X5 的逻辑 UI 为 800×254，但 /dev/fb0 是 254×800 竖向坐标。
-// 当前面板方向需要逆时针转置，避免画面上下倒置。
 // 中间逻辑区域 (68,12,656,230) 映射到 framebuffer (12,76,230,656)。
-const VIDEO_FB_RECT = { transpose: 2, x: 12, y: 76, width: 230, height: 656 }
+// 使用顺时针转置把横向 UI 画面映射到物理 framebuffer。
+const VIDEO_FB_RECT = { transpose: 1, x: 12, y: 76, width: 230, height: 656 }
 
 export default {
   name: 'video-player',
@@ -57,7 +83,9 @@ export default {
       state: 'idle',
       error: '',
       pollTimer: null,
-      closing: false
+      closing: false,
+      aspectMode: 'contain',
+      settingsVisible: false
     }
   },
   computed: {
@@ -109,22 +137,52 @@ export default {
         if (!this.player || typeof this.player.open !== 'function') {
           throw new Error('原生播放器模块未提供 open()')
         }
-        // open() 的 x/y/w/h 是 /dev/fb0 原始坐标，不是横屏 UI 坐标。
-        // 逻辑中间区域 656×230 映射为物理 framebuffer 230×656，顺时针转置后写入。
-        const rect = VIDEO_FB_RECT
-        const result = this.player.open(
-          this.filePath, 0, 0, 24, 1,
-          rect.transpose, rect.x, rect.y, rect.width, rect.height
-        )
-        if (!result || result.ok !== true) {
-          throw new Error(result && result.error ? result.error : '原生播放器启动失败')
+        this.openPlayer(0)
+      } catch (e) {
+        this.error = e && e.message ? e.message : String(e)
+        this.state = 'error'
+      }
+    },
+    openPlayer(startMs) {
+      // 14th optional native argument selects stretch (1) or preserve-aspect (0).
+      const rect = VIDEO_FB_RECT
+      const result = this.player.open(
+        this.filePath, startMs || 0, this.durationMs || 0, 24, 1,
+        rect.transpose, rect.x, rect.y, rect.width, rect.height,
+        null, null, null, null, this.aspectMode === 'stretch' ? 1 : 0
+      )
+      if (!result || result.ok !== true) {
+        throw new Error(result && result.error ? result.error : '原生播放器启动失败')
+      }
+      this.started = true
+      this.playing = true
+      this.state = result.state || 'playing'
+      this.positionMs = Number(result.positionMs) || startMs || 0
+      this.durationMs = Number(result.durationMs) || this.durationMs || 0
+      if (this.pollTimer) clearInterval(this.pollTimer)
+      this.pollTimer = setInterval(this.refreshStatus, 500)
+      this.refreshStatus()
+    },
+    changeAspectMode(mode) {
+      if (mode !== 'stretch' && mode !== 'contain') return
+      if (this.aspectMode === mode) {
+        this.settingsVisible = false
+        return
+      }
+      this.aspectMode = mode
+      this.settingsVisible = false
+      if (!this.player || !this.started) return
+      const resumePlayback = this.playing
+      const position = this.positionMs
+      try {
+        this.player.stop()
+        this.started = false
+        this.openPlayer(position)
+        if (!resumePlayback) {
+          this.player.pause()
+          this.playing = false
+          this.state = 'paused'
         }
-        this.started = true
-        this.playing = true
-        this.state = result.state || 'playing'
-        this.durationMs = Number(result.durationMs) || 0
-        this.pollTimer = setInterval(this.refreshStatus, 500)
-        this.refreshStatus()
       } catch (e) {
         this.error = e && e.message ? e.message : String(e)
         this.state = 'error'
@@ -229,5 +287,34 @@ export default {
   font-size: 13px;
   font-weight: bold;
   text-align: center;
+}
+
+.video-settings-button {
+  width: 52px;
+  height: 40px;
+  margin-top: 2px;
+  margin-bottom: 2px;
+  border-radius: 18px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-high;
+}
+
+.video-settings-card {
+  width: 420px;
+}
+
+.video-setting-label {
+  color: @on-surface;
+  font-size: 16px;
+  font-weight: bold;
+  margin-top: 8px;
+}
+
+.video-aspect-options {
+  width: 100%;
+  margin-top: 10px;
+  margin-bottom: 10px;
+  justify-content: space-around;
 }
 </style>
