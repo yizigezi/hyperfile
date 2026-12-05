@@ -1,3 +1,8 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * X5 native player adapted from 56dz/PenBili-CVI:
+ * https://github.com/56dz/PenBili-CVI
+ * See the upstream project LICENSE for the applicable GPL-3.0 terms.
+ */
 /*
  * player —— 有道词典笔 X5 (Cvitek CV1826) 原生视频播放 JSAPI（纯 C）
  *
