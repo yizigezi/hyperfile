@@ -104,7 +104,7 @@ export default {
         if (!this.player || typeof this.player.open !== 'function') {
           throw new Error('原生播放器模块未提供 open()')
         }
-        // X5 逻辑屏幕 800×254；右侧 452×254 作为视频画面区域。
+        // X5 逻辑屏幕 800×254；左右栏固定为 68px / 76px，中间视频区域为 656×230。
         // 本机视频默认 24fps，音频开启，transpose=1 与 X5 framebuffer 方向匹配。
         const result = this.player.open(this.filePath, 0, 0, 24, 1, 1, 68, 12, 656, 230)
         if (!result || result.ok !== true) {
