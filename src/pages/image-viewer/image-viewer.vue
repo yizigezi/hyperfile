@@ -45,32 +45,12 @@
 
 <script>
 import { fs } from '../../utils/FileSystem/FileSystem.js'
-import { encodeBase64, normalizeFileBytes, scaleImagePercent } from '../../utils/FileViewer.js'
-
-const IMAGE_MIME_TYPES = {
-  JPG: 'image/jpeg',
-  JPEG: 'image/jpeg',
-  PNG: 'image/png',
-  GIF: 'image/gif',
-  WEBP: 'image/webp',
-  BMP: 'image/bmp'
-}
+import { scaleImagePercent } from '../../utils/FileViewer.js'
 
 function isDirectory(stat) {
   if (!stat) return false
   if (typeof stat.isDirectory === 'function') return stat.isDirectory()
   return stat.isDirectory === true
-}
-
-function imageBytes(content) {
-  if (typeof ArrayBuffer !== 'undefined' && content instanceof ArrayBuffer) {
-    return new Uint8Array(content)
-  }
-  if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView
-    && ArrayBuffer.isView(content)) {
-    return new Uint8Array(content.buffer, content.byteOffset, content.byteLength)
-  }
-  return normalizeFileBytes(content)
 }
 
 export default {
@@ -112,7 +92,6 @@ export default {
       }
       const generation = ++this.loadGeneration
       const path = String(target.path)
-      const extension = path.split('.').pop().toUpperCase()
       this.filePath = path
       this.fileName = String(target.name || target.path)
       this.imageSource = ''
@@ -123,17 +102,7 @@ export default {
         const stat = await fs.stat(path)
         if (generation !== this.loadGeneration) return
         if (isDirectory(stat)) throw new Error('目标路径是文件夹')
-        const content = await fs.readFile(path)
-        if (generation !== this.loadGeneration) return
-        if (typeof content === 'string') {
-          if (!content.length) throw new Error('图片文件为空')
-          this.imageSource = path
-        } else {
-          const bytes = imageBytes(content)
-          if (!bytes.length) throw new Error('图片文件为空')
-          const mime = IMAGE_MIME_TYPES[extension] || 'application/octet-stream'
-          this.imageSource = 'data:' + mime + ';base64,' + encodeBase64(bytes)
-        }
+        this.imageSource = path.startsWith('file://') ? path : 'file://' + path
       } catch (e) {
         if (generation === this.loadGeneration) {
           this.error = e && e.message ? e.message : String(e)
