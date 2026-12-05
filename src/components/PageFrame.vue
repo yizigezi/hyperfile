@@ -12,7 +12,7 @@
     <div class="page-frame-right">
       <slot name="right"></slot>
     </div>
-    <slot name="overlay"></slot>
+    <slot name="dialog"></slot>
   </div>
 </template>
 
@@ -25,6 +25,13 @@ export default {
 <style lang="less">
 .page-frame {
   flex-direction: row;
+}
+
+/* Shared modal layer for every page using PageFrame.
+   Dialog masks render above the rails and center content. */
+.page-frame-dialog-mask {
+  position: absolute;
+  z-index: 40;
 }
 
 .page-frame-back {
