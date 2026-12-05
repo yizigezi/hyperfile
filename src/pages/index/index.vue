@@ -886,7 +886,7 @@ export default {
       if (app.action === 'share') this.switchPage('share')
       else if (app.action === 'shelf') this.OpenShelf()
       else if (app.action === 'app-manager') this.switchPage('app-manager')
-      else if (app.action === 'hypermail') this.StartManagedApp(app)
+      else if (app.action === 'hypermail') $falcon.navTo('falcon://' + app.appid + '/index', {})
     },
     openManagedAppDirectory(app) {
       if (!app || !app.appid) {
