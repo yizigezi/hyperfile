@@ -41,7 +41,7 @@
 
     <template slot="dialog">
     <!-- 目录（小说章节自动生成） -->
-    <div class="reader-panel-mask" v-if="tocVisible" @click="tocVisible = false">
+    <div class="reader-panel-mask page-frame-dialog-mask" v-if="tocVisible" @click="tocVisible = false">
       <div class="toc-panel" @click.stop>
         <div class="reader-panel-header" :style="{flexDirection: 'row'}">
           <text class="reader-panel-title">目录 · {{ chapters.length }} 章</text>
@@ -59,7 +59,7 @@
     </div>
 
     <!-- 阅读设置 -->
-    <div class="reader-panel-mask" v-if="settingsVisible" @click="settingsVisible = false">
+    <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="settingsVisible = false">
       <div class="reader-panel" @click.stop>
         <div class="reader-panel-header" :style="{flexDirection: 'row'}">
           <text class="reader-panel-title">阅读设置</text>
@@ -79,7 +79,7 @@
             </div>
           </div>
 
-          <div class="dialog-mask pagination-loading-mask" v-if="busy">
+          <div class="dialog-mask pagination-loading-mask page-frame-dialog-mask" v-if="busy">
             <div class="dialog-card pagination-loading-card">
               <text class="dialog-title">{{ busyMessage || '正在处理分页' }}</text>
               <text class="dialog-description">请稍候，完成后会自动继续。</text>
