@@ -1,40 +1,31 @@
 <template>
-  <div class="video-page">
-    <div class="video-controls">
-      <div class="video-control-row">
-        <div class="video-control-button" @click="goBack">
-          <image class="video-control-icon" src="/assets/icons/arrow_back.png" />
-        </div>
-        <text class="video-heading">视频播放</text>
+  <div class="reader-page" :style="{flexDirection: 'row'}">
+    <div class="left-rail">
+      <div class="rail-button back-button" @click="goBack">
+        <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
-      <text class="video-file-name">{{ fileName || '正在打开视频…' }}</text>
-      <text class="video-status">{{ statusText }}</text>
-      <div class="video-progress-track">
-        <div class="video-progress-fill" :style="{width: progressPercent}"></div>
+      <div class="rail-button rail-button-accent" @click="togglePlayback">
+        <text class="video-rail-label">{{ playing ? '暂停' : '播放' }}</text>
       </div>
-      <text class="video-time">{{ timeText }}</text>
-      <div class="video-action-row">
-        <div class="video-action-button" @click="seekBy(-10000)">
-          <text class="video-action-label">-10s</text>
-        </div>
-        <div class="video-action-button video-action-main" @click="togglePlayback">
-          <text class="video-action-label">{{ playing ? '暂停' : '继续' }}</text>
-        </div>
-        <div class="video-action-button" @click="seekBy(10000)">
-          <text class="video-action-label">+10s</text>
-        </div>
-      </div>
-      <div class="video-bottom-row">
-        <div class="video-stop-button" @click="stopPlayback">
-          <text class="video-stop-label">停止播放</text>
-        </div>
-      </div>
-      <text v-if="error" class="video-error">{{ error }}</text>
-      <text class="video-hint">本地视频 · FFmpeg 软件解码</text>
+      <text class="rail-progress">{{ fileName || '视频' }}</text>
+      <text class="rail-progress">{{ timeText }}</text>
     </div>
-    <div class="video-output">
-      <text v-if="!started && !error" class="video-output-message">正在初始化播放器…</text>
-      <text v-else-if="error" class="video-output-message">播放器未能启动</text>
+
+    <div class="center-content video-center">
+      <text v-if="!started && !error" class="video-message">正在初始化播放器…</text>
+      <text v-else-if="error" class="video-message">{{ error }}</text>
+    </div>
+
+    <div class="right-rail">
+      <div class="rail-button" @click="seekBy(-10000)">
+        <text class="video-rail-label">-10s</text>
+      </div>
+      <div class="rail-button" @click="seekBy(10000)">
+        <text class="video-rail-label">+10s</text>
+      </div>
+      <div class="rail-button rail-button-accent" @click="stopPlayback">
+        <text class="video-rail-label">停止</text>
+      </div>
     </div>
   </div>
 </template>
@@ -108,7 +99,7 @@ export default {
         }
         // X5 逻辑屏幕 800×254；右侧 452×254 作为视频画面区域。
         // 本机视频默认 24fps，音频开启，transpose=1 与 X5 framebuffer 方向匹配。
-        const result = this.player.open(this.filePath, 0, 0, 24, 1, 1, 348, 0, 452, 254)
+        const result = this.player.open(this.filePath, 0, 0, 24, 1, 1, 68, 12, 656, 230)
         if (!result || result.ok !== true) {
           throw new Error(result && result.error ? result.error : '原生播放器启动失败')
         }
@@ -201,76 +192,26 @@ export default {
 </script>
 
 <style lang="less">
-.video-page {
-  width: 800px;
-  height: 254px;
-  flex-direction: row;
-  background-color: #101114;
-}
-.video-controls {
-  width: 348px;
-  height: 254px;
-  padding: 12px 14px;
-  flex-direction: column;
-  background-color: #191b20;
-}
-.video-control-row {
-  height: 34px;
-  flex-direction: row;
-  align-items: center;
-}
-.video-control-button {
-  width: 34px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-}
-.video-control-icon { width: 22px; height: 22px; }
-.video-heading { margin-left: 10px; color: #ffffff; font-size: 17px; font-weight: bold; }
-.video-file-name {
-  margin-top: 8px;
-  color: #ffffff;
-  font-size: 15px;
-  max-height: 38px;
-  overflow: hidden;
-}
-.video-status { margin-top: 4px; color: #aeb4c0; font-size: 12px; }
-.video-progress-track {
-  width: 100%;
-  height: 5px;
-  margin-top: 9px;
-  background-color: #414650;
-}
-.video-progress-fill { height: 5px; background-color: #79a8ff; }
-.video-time { margin-top: 4px; color: #c8cbd2; font-size: 11px; }
-.video-action-row { margin-top: 10px; flex-direction: row; align-items: center; }
-.video-action-button {
-  width: 82px;
-  height: 32px;
-  margin-right: 7px;
-  align-items: center;
-  justify-content: center;
-  background-color: #30343c;
-}
-.video-action-main { background-color: #315d9f; }
-.video-action-label { color: #ffffff; font-size: 13px; font-weight: bold; }
-.video-bottom-row { flex: 1; flex-direction: row; align-items: flex-end; }
-.video-stop-button {
-  width: 100px;
-  height: 28px;
-  align-items: center;
-  justify-content: center;
-  background-color: #442b30;
-}
-.video-stop-label { color: #ffb8bd; font-size: 12px; }
-.video-error { margin-top: 5px; color: #ff858d; font-size: 11px; max-lines: 2; }
-.video-hint { margin-top: 4px; color: #747b88; font-size: 10px; }
-.video-output {
-  width: 452px;
-  height: 254px;
+@import '../../styles/material.less';
+
+.video-center {
   align-items: center;
   justify-content: center;
   background-color: #000000;
 }
-.video-output-message { color: #9da3ad; font-size: 13px; }
+
+.video-message {
+  color: #ffffff;
+  font-size: 13px;
+  max-width: 580px;
+  max-height: 48px;
+  text-align: center;
+}
+
+.video-rail-label {
+  color: @on-surface;
+  font-size: 13px;
+  font-weight: bold;
+  text-align: center;
+}
 </style>
