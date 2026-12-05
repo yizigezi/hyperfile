@@ -1956,7 +1956,7 @@ static long probe_duration_ms(const char *input, int *video_width, int *video_he
     }
     close(p[0]);
     if (!exited) { kill(pid, SIGKILL); waitpid(pid, &status, 0); }
-    output[used] = '\\0';
+    output[used] = '\0';
     video = strstr(output, "Video:");
     if (video) {
         char *q = video + 6;
