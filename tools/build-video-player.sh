@@ -19,7 +19,8 @@ else
 fi
 
 mkdir -p "$OUT_DIR" "$ROOT/libs"
-"${CC[@]}" -shared -fPIC -O2 -g0 -fvisibility=hidden \
+echo "[video-player] compiling native/player.c for $TRIPLE"
+"${CC[@]}" -v -shared -fPIC -O2 -g0 -fvisibility=hidden \
   -I "$ROOT/native" "$ROOT/native/player.c" -lpthread \
   -Wl,-soname,libjsapi_player.so -o "$OUT"
 
@@ -37,4 +38,5 @@ if [ -n "$max" ] && [ "$(printf '%s\n%s\n' 2.23 "${max#GLIBC_}" | sort -V | tail
   exit 1
 fi
 cp "$OUT" "$TARGET"
-echo "Built $TARGET"
+echo "[video-player] ELF checks passed"
+echo "[video-player] Built $TARGET"
