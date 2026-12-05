@@ -809,6 +809,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             argv[i++] = AV_PREFETCH_PACKETS_VIDEO_STR; /* v2.2.0 输入线程预取压缩包（≈15~25s） */
             argv[i++] = "-ss";
             argv[i++] = ss;
+            argv[i++] = "-noautorotate";
             argv[i++] = "-i";
             argv[i++] = s->input;
             argv[i++] = "-an";
@@ -2016,7 +2017,7 @@ static int valid_referer(const char *s) {
     return 1;
 }
 
-/* open(input, startMs, durationMs, fps, audio, transpose, x, y, w, h, audioDevice[, userAgent, referer]) */
+/* open(input, startMs, durationMs, fps, audio, transpose, x, y, w, h, audioDevice, userAgent, referer, audioInput, scaleMode) */
 static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     const char *input = NULL;
     int startMs = 0;
