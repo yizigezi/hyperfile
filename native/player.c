@@ -356,6 +356,7 @@ struct session {
     int vth_started;
     int ath_started;
     volatile int stop_flag;
+    volatile int pause_flag; /* freeze native frame consumption while playback is paused */
     struct timespec started_at;
     int retried_no_audio;
 
@@ -1229,6 +1230,8 @@ static void *video_thread(void *arg) {
 
     while (!s->stop_flag) {
         struct pollfd pfd;
+        while (s->pause_flag && !s->stop_flag) usleep(5000);
+        if (s->stop_flag) break;
         int pr;
         int do_blit = 1;
         pfd.fd = s->video_fd;
@@ -1282,6 +1285,9 @@ static void *video_thread(void *arg) {
             failed = 1;
             break;
         }
+        /* Keep the pending frame while paused; do not drain buffered frames. */
+        while (s->pause_flag && !s->stop_flag) usleep(5000);
+        if (s->stop_flag) break;
         /* ---- 播出节拍（v1.8.0 重写，锚 = 音频时钟 = writer 写出量换算的播放位置）----
          * 帧到时（apos ≥ due）→ 立即贴屏；帧落后音频钟 → v2.1.0 分两档：轻微滞后平滑快进、
          * 过大滞后强制重同步（见下）；音频时钟死亡（audio_alive=0）→ 墙钟节拍接管（画面续播）。
@@ -1699,6 +1705,7 @@ static void stop_children(struct session *s) {
 }
 
 static void session_reset(struct session *s) {
+    s->pause_flag = 0;
     s->state = ST_IDLE;
     s->has_session = 0;
     s->frames = 0;
@@ -1741,6 +1748,7 @@ static void session_reset(struct session *s) {
 /* 启动会话（调用方需保证已有会话已停止） */
 static int session_start(struct session *s, long start_ms, int with_audio, const char *audio_device) {
     s->stop_flag = 0;
+    s->pause_flag = 0;
     s->frames = 0;
     s->position_ms = start_ms;
     s->start_ms = start_ms;
@@ -1881,6 +1889,56 @@ static JSValue mk_int(JSContext *ctx, const char *k, long v, JSValue obj) {
 static JSValue mk_str(JSContext *ctx, const char *k, const char *v, JSValue obj) {
     JS_SetPropertyStr(ctx, obj, k, v ? JS_NewString(ctx, v) : JS_NULL);
     return obj;
+}
+
+/* Probe duration from local container metadata without decoding the full file.
+ * Bound the wait so a damaged/odd file cannot block player startup indefinitely. */
+static long probe_duration_ms(const char *input) {
+    int p[2] = { -1, -1 };
+    pid_t pid;
+    char output[8192];
+    size_t used = 0;
+    int status = 0;
+    int exited = 0;
+    struct pollfd pfd;
+    const char *path = input;
+    char *duration;
+    int hours = 0, minutes = 0;
+    double seconds = 0.0;
+    if (!input || !input[0] || is_http_url(input)) return 0;
+    if (strncmp(path, "file://", 7) == 0) path += 7;
+    if (!path[0] || path[0] == '-') return 0;
+    if (pipe(p) != 0) return 0;
+    pid = fork();
+    if (pid < 0) { close(p[0]); close(p[1]); return 0; }
+    if (pid == 0) {
+        char *argv[] = { "ffmpeg", "-hide_banner", "-i", (char *)path, NULL };
+        int nullfd = open("/dev/null", O_WRONLY);
+        dup2(p[1], STDERR_FILENO);
+        if (nullfd >= 0) { dup2(nullfd, STDOUT_FILENO); close(nullfd); }
+        close(p[0]); close(p[1]);
+        execv(FFMPEG_PATH, argv);
+        _exit(127);
+    }
+    close(p[1]);
+    pfd.fd = p[0]; pfd.events = POLLIN | POLLHUP; pfd.revents = 0;
+    while (used < sizeof(output) - 1) {
+        int pr = poll(&pfd, 1, 1200);
+        if (pr <= 0) break;
+        if (pfd.revents & (POLLIN | POLLHUP)) {
+            ssize_t n = read(p[0], output + used, sizeof(output) - 1 - used);
+            if (n > 0) used += (size_t)n;
+            else break;
+        }
+        if (waitpid(pid, &status, WNOHANG) == pid) { exited = 1; if (!(pfd.revents & POLLIN)) break; }
+    }
+    close(p[0]);
+    if (!exited) { kill(pid, SIGKILL); waitpid(pid, &status, 0); }
+    output[used] = '\\0';
+    duration = strstr(output, "Duration: ");
+    if (!duration || sscanf(duration + 10, "%d:%d:%lf", &hours, &minutes, &seconds) != 3 ||
+        hours < 0 || minutes < 0 || minutes >= 60 || seconds < 0.0 || seconds >= 60.0) return 0;
+    return (long)(((double)hours * 3600.0 + (double)minutes * 60.0 + seconds) * 1000.0 + 0.5);
 }
 
 /* ---- 可选 HTTP 头参数校验（与 src/services/player.js 的 JS 侧规则一致）---- */
@@ -2057,6 +2115,10 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     s->rect_h = h;
     s->fps = fps;
     s->transpose = (transpose == 2) ? 2 : 1;
+    /* Probe local media metadata when the caller has no duration. Network streams remain unknown/live. */
+    if (durationMs <= 0 && !is_http_url(input) && !s->audio_input[0]) {
+        durationMs = probe_duration_ms(input);
+    }
     s->duration_ms = durationMs > 0 ? durationMs : 0;
     s->frame_valid = 0;
     s->state = ST_PLAYING;
@@ -2202,7 +2264,12 @@ static JSValue js_pause(JSContext *ctx, JSValueConst this_val, int argc, JSValue
     (void)argv;
     pthread_mutex_lock(&s->mu);
     if (s->has_session && s->state == ST_PLAYING) {
+        /* Freeze display/frame consumption before stopping producers; otherwise the native
+         * video thread keeps draining already-buffered pipe frames after the button is pressed. */
+        s->pause_flag = 1;
+        s->render_paused = 1;
         if (s->ff_pid > 0) kill(s->ff_pid, SIGSTOP);
+        if (s->ff_a_pid > 0) kill(s->ff_a_pid, SIGSTOP);
         if (s->aplay_pid > 0) kill(s->aplay_pid, SIGSTOP);
         clock_gettime(CLOCK_MONOTONIC, &s->paused_at); /* v1.8.0：记暂停起点 */
         s->state = ST_PAUSED;
@@ -2223,7 +2290,10 @@ static JSValue js_resume(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     pthread_mutex_lock(&s->mu);
     if (s->has_session && s->state == ST_PAUSED) {
         if (s->ff_pid > 0) kill(s->ff_pid, SIGCONT);
+        if (s->ff_a_pid > 0) kill(s->ff_a_pid, SIGCONT);
         if (s->aplay_pid > 0) kill(s->aplay_pid, SIGCONT);
+        s->pause_flag = 0;
+        s->render_paused = 0;
         /* v1.8.0：把暂停时长补偿进墙钟基准 started_at——否则 paced（无音频/音频死亡）模式
          * 恢复后 target 远超 due，画面会以丢帧快进方式追赶整段暂停时长（闪跳）。
          * 音频时钟模式不受影响（锚 = writer 字节量，暂停期间 aplay 被 SIGSTOP → writer
