@@ -83,6 +83,10 @@
                 <image class="file-open-icon" src="/assets/icons/image.png" />
                 <text class="file-open-label">图片查看器</text>
               </div>
+              <div v-if="!selectedEntry.isDirectory && videoExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('video')">
+                <image class="file-open-icon" src="/assets/icons/video.png" />
+                <text class="file-open-label">视频播放器</text>
+              </div>
               <div v-if="!selectedEntry.isDirectory && selectedEntry.extension === 'AMR'" class="file-open-row" @click="selectOpenWith('amr')">
                 <image class="file-open-icon" src="/assets/icons/package.png" />
                 <text class="file-open-label">安装 AMR 应用</text>
@@ -616,6 +620,11 @@ const IMAGE_EXTS = {
   JPG: 1, JPEG: 1, PNG: 1, GIF: 1, WEBP: 1, BMP: 1
 }
 
+const VIDEO_EXTS = {
+  MP4: 1, MKV: 1, AVI: 1, MOV: 1, FLV: 1, WMV: 1, WEBM: 1,
+  '3GP': 1, RMVB: 1, M4V: 1, MPEG: 1, MPG: 1, TS: 1
+}
+
 export default {
   name: 'index',
   components: { FlQrcode },
@@ -662,6 +671,7 @@ export default {
       fileDetailTab: 'open',
       textExtensions: TEXT_EXTS,
       imageExtensions: IMAGE_EXTS,
+      videoExtensions: VIDEO_EXTS,
       clipboardPath: '',
       clipboardName: '',
       clipboardIsDirectory: false,
@@ -865,6 +875,7 @@ export default {
       }
       if (this.textExtensions[entry.extension]) this.selectOpenWith('read')
       else if (this.imageExtensions[entry.extension]) this.selectOpenWith('image')
+      else if (this.videoExtensions[entry.extension]) this.selectOpenWith('video')
       else if (entry.extension === 'AMR') this.selectOpenWith('amr')
       else if (entry.extension === 'SH') this.selectOpenWith('shell')
       else this.selectOpenWith('text-preview')
@@ -1224,6 +1235,11 @@ export default {
         })
       } else if (type === 'image') {
         $falcon.navTo('image-viewer', {
+          path: entry.path,
+          name: entry.name
+        })
+      } else if (type === 'video') {
+        $falcon.navTo('video-player', {
           path: entry.path,
           name: entry.name
         })
