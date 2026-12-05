@@ -7,25 +7,27 @@
   几何沿 readex-nt：左轨 68 / 右轨 76 / 文本区 624×230（800×254 横屏）
 -->
 <template>
-  <div class="reader-page" :style="{flexDirection: 'row'}">
-    <div class="left-rail">
+  <PageFrame>
+    <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
+    </template>
+    <template slot="left">
       <div class="rail-button rail-button-accent" v-if="mode === 'paged' && chapters.length > 0" @click="toggleToc">
         <image class="material-icon" src="/assets/icons/description.png" />
       </div>
       <text class="rail-progress" v-if="mode === 'paged'">{{ progressLabel }}</text>
-    </div>
+    </template>
 
-    <div class="center-content">
+    <template slot="center">
       <text v-if="mode === 'paged'" class="reader-page-text" :style="textStyle">{{ pageText }}</text>
       <scroller v-else class="reader-scroll-area" scroll-y="true" show-scrollbar="false">
         <text class="reader-scroll-text" :style="textStyle">{{ rawText }}</text>
       </scroller>
-    </div>
+    </template>
 
-    <div class="right-rail">
+    <template slot="right">
       <div class="rail-button" v-if="mode === 'paged'" @click="previousPage">
         <image class="material-icon" src="/assets/icons/chevron_left.png" />
       </div>
@@ -35,8 +37,9 @@
       <div class="rail-button" v-if="!book" @click="toggleSettings">
         <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
-    </div>
+    </template>
 
+    <template slot="overlay">
     <!-- 目录（小说章节自动生成） -->
     <div class="reader-panel-mask" v-if="tocVisible" @click="tocVisible = false">
       <div class="toc-panel" @click.stop>
@@ -96,11 +99,12 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
+    </template>
+  </PageFrame>
 </template>
 
 <script>
+import PageFrame from '../../components/PageFrame.vue'
 import { fs } from '../../utils/FileSystem/FileSystem.js'
 import { buildPages, buildPagesNative, chapterIndexOf } from '../../utils/JsPagination.js'
 import { parseBookFile } from '../../utils/BookFormats.js'
@@ -163,6 +167,7 @@ const HISTORY_LIMIT = 50
 
 export default {
   name: 'reader',
+  components: { PageFrame },
   data() {
     return {
       filePath: '',
