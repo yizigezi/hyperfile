@@ -30,11 +30,7 @@
 </template>
 
 <script>
-import PageFrame from '../../components/PageFrame.vue'    </div>
-  </div>
-</template>
-
-<script>
+import PageFrame from '../../components/PageFrame.vue'
 export default {
   name: 'video-player',
   components: { PageFrame },
