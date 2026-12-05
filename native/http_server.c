@@ -3,6 +3,9 @@
  *
  * 功能面（刻意最小）：
  *   GET  /            -> 内置上传网页（web_upload_html）
+ *   GET  /apps        -> 内置应用管理网页
+ *   GET  /api/download?path= -> 受限流式下载共享目录中的普通文件
+ *   GET  /api/apps    -> 只读已安装应用注册表并返回可卸载标记
  *   GET  /status      -> JSON 状态
  *   GET  /api/package-info?path= -> 读取 AMR manifest 元数据
  *   PUT|POST /upload  -> 流式接收 body 写入 upload 目录；文件名取
@@ -12,7 +15,7 @@
  * 并发模型：单 server 线程串行处理连接（手机单人传文件场景够用，免锁）。
  * 停止：hf_server_stop() 置停止位并 close 监听 fd，accept 报错退出后 join。
  *
- * 本文件可脱离 quickjs 独立编译测试（见 test_main.c / tools/test-server.sh）。
+ * 本文件可脱离 quickjs 独立编译测试（见 test_main.c / tools/build-http-plugin.sh --test）。
  *
  * SPDX-License-Identifier: AGPL-3.0
  */
@@ -21,9 +24,11 @@
 #include "file_manager.h"
 #include "amr_info.h"
 #include "amr_update.h"
+#include "app_manager.h"
 #include "web_shell.h"
 
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -43,6 +48,7 @@
 #include <strings.h>
 #include <sys/wait.h>
 
+#define HF_MAX_DOWNLOAD_BYTES (512LL * 1024LL * 1024LL)
 
 static const char AUTH_HTML[] =
 "<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>HyperFile 登录</title>"
@@ -72,7 +78,7 @@ static const char WEB_UPLOAD_HTML[] =
 "input[type=file]{display:none}.empty{padding:36px;text-align:center;color:#79747e}.status{min-height:24px;color:#625f67;font-size:13px;margin:12px 2px}"
 ".upload-progress{display:none;margin:0 2px 14px;padding:16px 18px;background:#fff;border:1px solid #e7e0ec;border-radius:18px}.upload-progress.active{display:block}.upload-progress-head{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#49454f;margin-bottom:10px}.upload-progress-track{height:8px;background:#e7e0ec;border-radius:99px;overflow:hidden}.upload-progress-fill{height:100%;width:0;background:#6750a4;border-radius:99px;transition:width .08s linear}.upload-progress-detail{font-size:12px;color:#79747e;margin-top:8px}"
 "@media(max-width:620px){header{padding:0 14px}main{padding:0 10px}.entry{grid-template-columns:minmax(0,1fr) 64px}.meta{display:none}.actions{grid-column:1/-1;justify-content:flex-start}}"
-"</style></head><body><header><h1>HyperFile</h1><nav><a href=\"/\">文件管理</a><a href=\"/terminal\">Shell</a><a href=\"/about\">关于</a></nav></header>"
+"</style></head><body><header><h1>HyperFile</h1><nav><a href=\"/\">文件管理</a><a href=\"/apps\">应用管理</a><a href=\"/terminal\">Shell</a><a href=\"/about\">关于</a></nav></header>"
 "<main><div class=\"crumb\" id=\"crumb\">/</div><div class=\"toolbar\">"
 "<label class=\"pick\">上传文件<input id=\"upload\" type=\"file\" multiple></label>"
 "<button class=\"primary\" id=\"newdir\">新建文件夹</button><button id=\"paste\">粘贴</button>"
@@ -97,6 +103,7 @@ static const char WEB_UPLOAD_HTML[] =
 "name.onclick=function(){if(e.directory){current=rel;load()}};row.appendChild(name);"
 "var meta=document.createElement('div');meta.className='meta';meta.textContent=e.directory?'文件夹':formatSize(e.size);row.appendChild(meta);"
 "var actions=document.createElement('div');actions.className='actions';"
+"if(!e.directory){var down=document.createElement('button');down.textContent='下载';down.onclick=function(){location.href='/api/download?path='+enc(rel)};actions.appendChild(down)}"
 "var cp=document.createElement('button');cp.textContent='复制';cp.onclick=function(){clipboard=rel;say('已复制：'+rel)};actions.appendChild(cp);"
 "if(!e.directory && /\\.amr$/i.test(e.name)){var ins=document.createElement('button');ins.className='primary';ins.textContent='安装';ins.onclick=function(){installAmr(rel,e.name)};actions.appendChild(ins)}"
 "var del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=function(){if(!confirm('确定删除 '+e.name+'？'))return;api('/api/file?path='+enc(rel),'DELETE').then(function(){say('已删除');load()}).catch(function(x){say('删除失败：'+x.message)})};actions.appendChild(del);"
@@ -113,6 +120,32 @@ static const char WEB_UPLOAD_HTML[] =
 "xhr.open('PUT','/upload?path='+enc(current)+'&name='+enc(file.name));xhr.upload.onprogress=function(e){if(e.lengthComputable)setUploadProgress(file.name,i,files.length,e.total?e.loaded/e.total*100:0,e.loaded,e.total)};xhr.onload=function(){if(xhr.status===200){setUploadProgress(file.name,i,files.length,100,file.size,file.size);next()}else{say('上传失败：'+file.name);progressDetail.textContent='上传失败，已停止队列'}};xhr.onerror=function(){say('网络错误：'+file.name);progressDetail.textContent='网络错误，已停止队列'};xhr.send(file)}if(files.length){progressBox.className='upload-progress active';next()}this.value=''};"
 "load();</script></body></html>\n";
 
+static const char APPS_HTML[] =
+"<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>应用管理 - HyperFile</title><style>"
+":root{color-scheme:light;font-family:Roboto,system-ui,sans-serif;background:#f7f5fb;color:#1c1b1f}"
+"*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f7f5fb}header{height:72px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;background:#fffbff;border-bottom:1px solid #e7e0ec}"
+"h1{font-size:22px;margin:0;color:#6750a4;font-weight:650}nav{display:flex;gap:8px}nav a{padding:10px 14px;border-radius:999px;color:#49454f;text-decoration:none;font-size:14px}nav a:hover{background:#eee8f5}"
+"main{max-width:980px;margin:28px auto;padding:0 20px}.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}button,.pick{border:0;border-radius:999px;padding:11px 18px;background:#e9e1f2;color:#4a4458;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}button.primary,.pick{background:#6750a4;color:#fff;font-weight:600}button.danger{background:#f9dedc;color:#8c1d18}button:disabled{opacity:.55;cursor:default}input[type=file]{display:none}"
+".panel{margin-top:14px;background:#fff;border:1px solid #e7e0ec;border-radius:20px;overflow:hidden}.app{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:center;padding:16px 18px;border-bottom:1px solid #f0ebf5}.app:last-child{border-bottom:0}.name{font-weight:600;overflow-wrap:anywhere}.meta{font-size:12px;color:#79747e;margin-top:4px;overflow-wrap:anywhere}.actions{display:flex;justify-content:flex-end;gap:6px}.actions button{padding:8px 12px;font-size:12px}.empty{padding:36px;text-align:center;color:#79747e}.status{min-height:24px;color:#625f67;font-size:13px;margin:12px 2px;white-space:pre-wrap}"
+"@media(max-width:620px){header{padding:0 14px}main{padding:0 10px}.app{grid-template-columns:minmax(0,1fr)}.actions{justify-content:flex-start}}"
+"</style></head><body><header><h1>HyperFile</h1><nav><a href=\"/\">文件管理</a><a href=\"/apps\">应用管理</a><a href=\"/terminal\">Shell</a><a href=\"/about\">关于</a></nav></header>"
+"<main><h2>设备应用</h2><p>可启动已安装应用；仅支持卸载的应用会显示卸载操作。安装 AMR 后由 miniapp_cli 安装。</p>"
+"<div class=\"toolbar\"><label class=\"pick\">选择 AMR 安装<input id=\"amr\" type=\"file\" accept=\".amr,application/octet-stream\"></label><button id=\"refresh\">刷新</button></div>"
+"<div class=\"status\" id=\"status\"></div><section class=\"panel\" id=\"apps\"></section></main><script>"
+"var statusEl=document.getElementById('status'),container=document.getElementById('apps');"
+"function say(text){statusEl.textContent=text}function request(url,method){return fetch(url,{method:method||'GET'}).then(function(r){return r.json().then(function(j){if(!r.ok||j.ok===false)throw Error(j.error||('HTTP '+r.status));return j})})}"
+"function beginInstall(name){var path='Favorite/HyperFile/'+name;request('/api/package-info?path='+encodeURIComponent(path)).then(function(data){var m=data.manifest||{},lines=['确认安装以下 AMR 应用包？','应用名称：'+(m.appName||name),'App ID：'+(m.appid||'未知'),'版本：'+(m.version||'未知')];if(m.description)lines.push('简介：'+m.description);"
+"if(!confirm(lines.join('\\n'))){say('已取消安装；AMR 文件保留在共享目录');return}return request('/api/install?path='+encodeURIComponent(path),'POST').then(function(result){say(result.updating?'HyperFile 更新已启动':'AMR 安装命令已启动，请稍后刷新')})}).catch(function(e){say('读取或安装 AMR 失败：'+e.message)})}"
+"function load(){container.innerHTML='<div class=empty>正在读取应用列表…</div>';request('/api/apps').then(function(data){container.innerHTML='';var apps=data.apps||[];"
+"if(!apps.length){container.innerHTML='<div class=empty>没有读取到已安装应用</div>';return}apps.forEach(function(app){var row=document.createElement('div');row.className='app';var info=document.createElement('div'),name=document.createElement('div'),meta=document.createElement('div');"
+"name.className='name';name.textContent=app.name||app.appid;meta.className='meta';meta.textContent='版本 '+(app.version||'未知')+' · App ID '+app.appid;info.appendChild(name);info.appendChild(meta);row.appendChild(info);"
+"var actions=document.createElement('div');actions.className='actions';var start=document.createElement('button');start.className='primary';start.textContent='启动';start.onclick=function(){start.disabled=true;request('/api/apps/start?appid='+encodeURIComponent(app.appid),'POST').then(function(){say('已发送启动命令：'+app.name)}).catch(function(e){say('启动失败：'+e.message)}).then(function(){start.disabled=false})};actions.appendChild(start);"
+"if(app.uninstallAllowed){var remove=document.createElement('button');remove.className='danger';remove.textContent='卸载';remove.onclick=function(){if(!confirm('确认卸载 '+(app.name||app.appid)+'？'))return;remove.disabled=true;request('/api/apps/uninstall?appid='+encodeURIComponent(app.appid),'POST').then(function(){say('卸载命令已发送，请稍后刷新')}).catch(function(e){say('卸载失败：'+e.message);remove.disabled=false})};actions.appendChild(remove)}row.appendChild(actions);container.appendChild(row)})"
+"}).catch(function(e){container.innerHTML='<div class=empty></div>';say('读取应用列表失败：'+e.message)})}"
+"document.getElementById('refresh').onclick=load;document.getElementById('amr').onchange=function(){var file=this.files&&this.files[0];this.value='';if(!file)return;if(!/\\.amr$/i.test(file.name)){say('请选择 .amr 应用包');return}say('正在上传 AMR 包 '+file.name+'…');"
+"var name='hyperfile-install-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.amr',xhr=new XMLHttpRequest();xhr.open('PUT','/upload?path=Favorite%2FHyperFile&name='+encodeURIComponent(name));xhr.onload=function(){if(xhr.status!==200){say('AMR 上传失败：HTTP '+xhr.status);return}say('AMR 已上传，正在读取应用信息…');beginInstall(name)};xhr.onerror=function(){say('AMR 上传网络错误')};xhr.send(file)};load();</script></body></html>\n";
+
 
 static const char ABOUT_HTML[] =
 "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
@@ -125,7 +158,7 @@ static const char ABOUT_HTML[] =
 "input,button{padding:12px;border-radius:12px;border:1px solid #79747e;background:#fff;color:#1c1b1f;margin:8px 0}"
 "button{background:#6750a4;color:#fff;border:0;font-weight:600;cursor:pointer}"
 ".muted{color:#625f67;font-size:13px;line-height:1.6}#status{margin-top:12px;color:#6750a4}"
-"</style></head><body><header><b>HyperFile</b><nav><a href=\"/\">文件管理</a><a href=\"/about\">关于</a></nav></header>"
+"</style></head><body><header><b>HyperFile</b><nav><a href=\"/\">文件管理</a><a href=\"/apps\">应用管理</a><a href=\"/about\">关于</a></nav></header>"
 "<main><h2>关于 HyperFile</h2><p class=\"muted\">HyperFile 文件传输与设备管理工具。</p>"
 "<section class=\"card\"><h3>手动更新</h3>"
 "<p class=\"muted\">选择 HyperFile AMR 更新包。服务端校验文件大小、AMR 格式及 HyperFile App ID；更新期间服务会停止，完成后应用自动重新启动。</p>"
@@ -380,6 +413,158 @@ static int hf_get_query(const char* path, const char* name, char* out, size_t ou
             q++;
     }
     return 0;
+}
+
+static int hf_get_query_decoded(const char *path, const char *name,
+                                char *out, size_t outlen)
+{
+    const char *query = strchr(path, '?');
+    size_t name_length = strlen(name);
+    if (!query)
+        return 0;
+    for (query++; *query;) {
+        const char *value;
+        size_t used = 0;
+        if (strncmp(query, name, name_length) == 0 && query[name_length] == '=') {
+            value = query + name_length + 1;
+            while (*value && *value != '&') {
+                unsigned char decoded = (unsigned char)*value++;
+                if (decoded == '%') {
+                    int high, low;
+                    if (!value[0] || !value[1] ||
+                        !isxdigit((unsigned char)value[0]) ||
+                        !isxdigit((unsigned char)value[1]))
+                        return -1;
+                    high = isdigit((unsigned char)value[0]) ? value[0] - '0' :
+                           tolower((unsigned char)value[0]) - 'a' + 10;
+                    low = isdigit((unsigned char)value[1]) ? value[1] - '0' :
+                          tolower((unsigned char)value[1]) - 'a' + 10;
+                    decoded = (unsigned char)(high * 16 + low);
+                    value += 2;
+                }
+                if (!decoded || decoded < 0x20 || decoded == 0x7f || used + 1 >= outlen)
+                    return -1;
+                out[used++] = (char)decoded;
+            }
+            out[used] = '\0';
+            return 1;
+        }
+        while (*query && *query != '&')
+            query++;
+        if (*query == '&')
+            query++;
+    }
+    return 0;
+}
+
+static int hf_send_file_all(int fd, const char *data, size_t length)
+{
+    size_t sent = 0;
+    while (sent < length) {
+        ssize_t amount = send(fd, data + sent, length - sent, MSG_NOSIGNAL);
+        if (amount < 0 && errno == EINTR)
+            continue;
+        if (amount <= 0)
+            return -1;
+        sent += (size_t)amount;
+    }
+    return 0;
+}
+
+static void hf_handle_download(int fd, const char *path)
+{
+    char relative[512] = "", filename[256], encoded[768];
+    struct stat info;
+    const char *base;
+    int file_fd, header_length;
+    size_t used = 0;
+    char header[1280], buffer[16384];
+    if (hf_get_query_decoded(path, "path", relative, sizeof(relative)) != 1) {
+        hf_respond_json(fd, 400, "{\"ok\":false,\"error\":\"invalid download path\"}");
+        return;
+    }
+    file_fd = hf_fm_open_regular(g_status.dir, relative, &info);
+    if (file_fd < 0) {
+        hf_respond_json(fd, 400, "{\"ok\":false,\"error\":\"file not found or path is invalid\"}");
+        return;
+    }
+    if (info.st_size < 0 || info.st_size > HF_MAX_DOWNLOAD_BYTES) {
+        close(file_fd);
+        hf_respond_json(fd, 413, "{\"ok\":false,\"error\":\"file exceeds 512 MiB download limit\"}");
+        return;
+    }
+    base = strrchr(relative, '/');
+    base = base ? base + 1 : relative;
+    snprintf(filename, sizeof(filename), "%s", base);
+    for (const unsigned char *p = (const unsigned char *)filename; *p; p++) {
+        int safe = (*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+                   (*p >= '0' && *p <= '9') || strchr("!#$&+-.^_`|~", *p) != NULL;
+        if (safe) {
+            if (used + 1 >= sizeof(encoded)) break;
+            encoded[used++] = (char)*p;
+        } else {
+            if (used + 3 >= sizeof(encoded)) break;
+            snprintf(encoded + used, sizeof(encoded) - used, "%%%02X", *p);
+            used += 3;
+        }
+    }
+    encoded[used] = '\0';
+    header_length = snprintf(header, sizeof(header),
+        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+        "Content-Length: %lld\r\nContent-Disposition: attachment; filename=\"download\"; "
+        "filename*=UTF-8''%s\r\nCache-Control: no-store\r\n"
+        "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        (long long)info.st_size, encoded);
+    if (header_length < 0 || (size_t)header_length >= sizeof(header) ||
+        hf_send_file_all(fd, header, (size_t)header_length) != 0) {
+        close(file_fd);
+        return;
+    }
+    while (info.st_size > 0) {
+        size_t wanted = info.st_size > (off_t)sizeof(buffer)
+            ? sizeof(buffer) : (size_t)info.st_size;
+        ssize_t amount = read(file_fd, buffer, wanted);
+        if (amount < 0 && errno == EINTR)
+            continue;
+        if (amount <= 0 || hf_send_file_all(fd, buffer, (size_t)amount) != 0)
+            break;
+        info.st_size -= amount;
+    }
+    close(file_fd);
+}
+
+static void hf_handle_apps(int fd)
+{
+    char json[128 * 1024];
+    if (hf_apps_list_json(json, sizeof(json)) != 0) {
+        hf_respond_json(fd, 500, "{\"ok\":false,\"error\":\"cannot read installed app registry\"}");
+        return;
+    }
+    hf_respond_json(fd, 200, json);
+}
+
+static void hf_handle_app_action(int fd, const char *path, int action)
+{
+    char appid[65] = "";
+    int query_result = hf_get_query_decoded(path, "appid", appid, sizeof(appid));
+    if (query_result != 1 || !hf_app_id_valid(appid)) {
+        hf_respond_json(fd, 400, "{\"ok\":false,\"error\":\"invalid app ID\"}");
+        return;
+    }
+    if (hf_app_spawn(action, appid) != 0) {
+        int saved = errno;
+        if (saved == EPERM) {
+            hf_respond_json(fd, 403, "{\"ok\":false,\"error\":\"app does not allow uninstall\"}");
+        } else {
+            char response[192];
+            snprintf(response, sizeof(response),
+                     "{\"ok\":false,\"error\":\"cannot start miniapp_cli action (errno %d)\"}",
+                     saved);
+            hf_respond_json(fd, saved == EINVAL ? 400 : (saved == ENOENT ? 404 : 500), response);
+        }
+        return;
+    }
+    hf_respond_json(fd, 200, "{\"ok\":true,\"started\":true}");
 }
 
 /* Launch miniapp_cli without a shell; the HTTP request never waits for installation. */
@@ -676,8 +861,19 @@ static void hf_handle_conn(int fd, const char *client_ip)
     } else if (strcmp(method, "GET") == 0 && strcmp(path, "/") == 0) {
         hf_respond(fd, 200, "OK", "text/html; charset=utf-8",
                    WEB_UPLOAD_HTML, sizeof(WEB_UPLOAD_HTML) - 1);
+    } else if (strcmp(method, "GET") == 0 && strcmp(path, "/apps") == 0) {
+        hf_respond(fd, 200, "OK", "text/html; charset=utf-8",
+                   APPS_HTML, sizeof(APPS_HTML) - 1);
     } else if (strcmp(method, "GET") == 0 && strcmp(path, "/about") == 0) {
         hf_respond(fd, 200, "OK", "text/html; charset=utf-8", ABOUT_HTML, sizeof(ABOUT_HTML) - 1);
+    } else if (strcmp(method, "GET") == 0 && strncmp(path, "/api/download?", 14) == 0) {
+        hf_handle_download(fd, path);
+    } else if (strcmp(method, "GET") == 0 && strcmp(path, "/api/apps") == 0) {
+        hf_handle_apps(fd);
+    } else if (strcmp(method, "POST") == 0 && strncmp(path, "/api/apps/start?", 16) == 0) {
+        hf_handle_app_action(fd, path, HF_APP_START);
+    } else if (strcmp(method, "POST") == 0 && strncmp(path, "/api/apps/uninstall?", 20) == 0) {
+        hf_handle_app_action(fd, path, HF_APP_UNINSTALL);
     } else if (strcmp(method, "GET") == 0 && strncmp(path, "/api/files", 10) == 0) {
         char rel[512] = "", decoded[512], json[32768];
         hf_get_query(path, "path", rel, sizeof(rel));

@@ -40,7 +40,7 @@ fi
 mkdir -p "$OUT" "$LIBS"
 echo "== Build standalone hyperfile-httpd ($TARGET) =="
 "${CC[@]}" -O2 -g0 -fno-ident -I "$INC" \
-  "$ROOT/native/http_server.c" "$ROOT/native/web_shell.c" "$ROOT/native/file_manager.c" "$ROOT/native/amr_info.c" \
+  "$ROOT/native/http_server.c" "$ROOT/native/web_shell.c" "$ROOT/native/file_manager.c" "$ROOT/native/app_manager.c" "$ROOT/native/amr_info.c" \
   "$ROOT/native/amr_update.c" "$ROOT/native/httpd_main.c" \
   -lpthread -o "$OUT/hyperfile-httpd"
 
@@ -80,7 +80,7 @@ fi
 
 echo "== Build native local operations JSAPI =="
 "${CC[@]}" -shared -fPIC -O2 -g0 -fvisibility=hidden \
-  -I "$INC" "$ROOT/native/local_ops_plugin.c" "$ROOT/native/amr_info.c" \
+  -I "$INC" "$ROOT/native/local_ops_plugin.c" "$ROOT/native/app_manager.c" "$ROOT/native/amr_info.c" \
   "$ROOT/native/amr_update.c" \
   -o "$OUT/libjsapi_hyperfile_local_ops.so"
 echo "== Build standalone EPUB file extension JSAPI =="

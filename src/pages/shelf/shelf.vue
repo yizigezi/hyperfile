@@ -1,4 +1,4 @@
-<!-- 书架：展示已加入书架的书籍，点按续读。 -->
+<!-- 书架：选中书籍后在详情面板中选择阅读、设置或删除。 -->
 <template>
   <div class="app-page">
     <div class="app-topbar">
@@ -18,10 +18,9 @@
     <div class="local-status" v-if="loading || books.length === 0">
       <text class="empty-text">{{ loading ? '正在读取书架…' : '书架空空的，在文件操作里把 TXT、EPUB 或 UMD 加入书架吧' }}</text>
     </div>
-
-    <scroller v-else class="local-shelf" :style="{flexDirection: 'row'}" scroll-direction="horizontal" show-scrollbar="false">
-      <div class="local-file-card" v-for="book in books" :key="book.id">
-        <div class="local-card-open" @click="openBook(book)">
+    <div v-else class="shelf-content">
+      <scroller class="shelf-book-list" :style="{flexDirection: 'row'}" scroll-direction="horizontal" show-scrollbar="false">
+        <div :class="bookCardClass(book)" v-for="book in books" :key="book.id" @click="selectBook(book)">
           <div class="local-card-cover">
             <image class="local-card-icon" src="/assets/icons/text.png" />
           </div>
@@ -30,16 +29,30 @@
           </div>
           <text class="local-card-meta">{{ book.format || 'TXT' }} · {{ book.pageCount }} 页 · 已读 {{ percentOf(book) }}%</text>
         </div>
-        <div class="shelf-card-actions" :style="{flexDirection: 'row'}">
-          <div class="shelf-card-action" @click="openBookSettings(book)">
-            <text class="shelf-settings-text">设置</text>
+      </scroller>
+
+      <div v-if="selectedBook" class="shelf-detail-panel">
+        <scroller class="shelf-detail-scroll" scroll-y="true" show-scrollbar="false">
+          <text class="shelf-detail-title">{{ selectedBook.name }}</text>
+          <text class="shelf-detail-meta">{{ selectedBook.format || 'TXT' }} · {{ selectedBook.pageCount }} 页</text>
+          <text class="shelf-detail-meta">阅读进度 {{ percentOf(selectedBook) }}%</text>
+          <text class="shelf-detail-path">{{ selectedBook.path }}</text>
+        </scroller>
+        <div class="shelf-detail-actions">
+          <div class="shelf-detail-button shelf-detail-button-primary" @click="openBook(selectedBook)">
+            <text class="shelf-detail-button-label shelf-detail-button-primary-label">开始阅读</text>
           </div>
-          <div class="shelf-card-action shelf-card-action-delete" @click="askRemove(book)">
-            <text class="shelf-remove-text">删除</text>
+          <div class="shelf-detail-secondary-actions">
+            <div class="shelf-detail-button shelf-detail-button-secondary" @click="openBookSettings(selectedBook)">
+              <text class="shelf-detail-button-label">书籍设置</text>
+            </div>
+            <div class="shelf-detail-button shelf-detail-button-secondary shelf-detail-button-danger" @click="askRemove(selectedBook)">
+              <text class="shelf-detail-button-label shelf-detail-button-danger-label">删除</text>
+            </div>
           </div>
         </div>
       </div>
-    </scroller>
+    </div>
 
     <div class="toast" v-if="toast">
       <text class="toast-text">{{ toast }}</text>
@@ -64,7 +77,7 @@
 
 <script>
 import { listBooks, removeBook } from '../../utils/Bookshelf.js'
-import { setReaderTarget, getReaderSettings, loadReaderSettings } from '../../utils/ReaderSession.js'
+import { setReaderTarget, loadReaderSettings } from '../../utils/ReaderSession.js'
 import { withTimeout } from '../../utils/async.js'
 
 export default {
@@ -72,14 +85,13 @@ export default {
   data() {
     return {
       books: [],
+      selectedBook: null,
       loading: false,
       refreshPromise: null,
       removeTarget: null,
       toast: ''
     }
   },
-  // 首次加载由 Vue created 触发（必火）；页面钩子双保险：
-  // methods 同名项供 BasePage._callRootHook 转发，顶层同名项供运行时 $options 直调。
   created() {
     console.log('[HyperFile][shelf] created: start refresh')
     this.refresh()
@@ -102,6 +114,9 @@ export default {
       const task = withTimeout((async () => {
         await loadReaderSettings()
         this.books = await listBooks()
+        if (this.selectedBook) {
+          this.selectedBook = this.books.find(book => book.id === this.selectedBook.id) || null
+        }
         console.log('[HyperFile][shelf] refresh: complete, books=', this.books.length)
       })(), 15000, '书架读取')
       this.refreshPromise = task
@@ -123,6 +138,14 @@ export default {
       if (!book.pageCount) return 0
       return Math.round(((book.progress || 0) + 1) / book.pageCount * 100)
     },
+    bookCardClass(book) {
+      return this.selectedBook && this.selectedBook.id === book.id
+        ? 'local-file-card local-file-card-selected'
+        : 'local-file-card'
+    },
+    selectBook(book) {
+      this.selectedBook = this.selectedBook && this.selectedBook.id === book.id ? null : book
+    },
     openBook(book) {
       setReaderTarget(book.path, book.name, book)
       $falcon.navTo('reader')
@@ -136,6 +159,7 @@ export default {
       if (!book) return
       try {
         this.books = await removeBook(book.id)
+        if (this.selectedBook && this.selectedBook.id === book.id) this.selectedBook = null
         this.showToast('书籍已删除')
       } catch (e) {
         this.showToast('删除失败：' + (e && e.message ? e.message : e))

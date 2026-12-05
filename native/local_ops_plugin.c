@@ -7,6 +7,7 @@
 #include "quickjs.h"
 #include "amr_info.h"
 #include "amr_update.h"
+#include "app_manager.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -83,7 +84,13 @@ static int write_status(const char *path, int code)
     return 0;
 }
 
-static void task_worker(const char *path, int install, const char *log_path,
+#define TASK_RUN_SCRIPT 0
+#define TASK_INSTALL_AMR 1
+#define TASK_SELF_UPDATE 2
+#define TASK_START_APP 3
+#define TASK_UNINSTALL_APP 4
+
+static void task_worker(const char *path, int operation, const char *log_path,
                         const char *status_path)
 {
     int logfd = open(log_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
@@ -96,7 +103,7 @@ static void task_worker(const char *path, int install, const char *log_path,
         dup2(logfd, STDERR_FILENO);
         if (logfd > STDERR_FILENO) close(logfd);
     }
-    if (install == 2) {
+    if (operation == TASK_SELF_UPDATE) {
         if (hf_amr_start_update_from_path(path) != 0) {
             dprintf(STDERR_FILENO, "HyperFile 自更新启动失败：%s\n", strerror(errno));
             goto done;
@@ -104,7 +111,7 @@ static void task_worker(const char *path, int install, const char *log_path,
         dprintf(STDOUT_FILENO, "HyperFile 自更新流程已启动\n");
         code = 0;
         goto done;
-    } else if (!install) {
+    } else if (operation == TASK_RUN_SCRIPT) {
         if (lstat(path, &st) != 0) {
             dprintf(STDERR_FILENO, "lstat failed: %s\n", strerror(errno));
             goto done;
@@ -120,7 +127,7 @@ static void task_worker(const char *path, int install, const char *log_path,
             }
             dprintf(STDOUT_FILENO, "[HyperFile] 已添加执行权限\n");
         }
-    } else {
+    } else if (operation == TASK_INSTALL_AMR) {
         if (lstat(path, &st) != 0) {
             dprintf(STDERR_FILENO, "lstat failed: %s\n", strerror(errno));
             goto done;
@@ -137,8 +144,10 @@ static void task_worker(const char *path, int install, const char *log_path,
         goto done;
     }
     if (child == 0) {
-        if (install) {
+        if (operation == TASK_INSTALL_AMR) {
             execlp("miniapp_cli", "miniapp_cli", "install", path, (char *)NULL);
+        } else if (operation == TASK_START_APP || operation == TASK_UNINSTALL_APP) {
+            (void)hf_app_exec(operation == TASK_START_APP ? HF_APP_START : HF_APP_UNINSTALL, path);
         } else {
             /*
              * Scripts without a valid executable header (often no shebang)
@@ -216,7 +225,7 @@ static void send_handshake(int fd, int error, pid_t worker)
     (void)write_full(fd, &message, sizeof(message));
 }
 
-static JSValue start_task(JSContext *ctx, const char *path, int install)
+static JSValue start_task(JSContext *ctx, const char *path, int operation)
 {
     int fds[2], read_result, saved_error;
     pid_t first;
@@ -224,6 +233,14 @@ static JSValue start_task(JSContext *ctx, const char *path, int install)
     char log_path[PATH_MAX], status_path[PATH_MAX], task_id[32];
 
     if (!path || !path[0]) return rejected_promise(ctx, "invalid path", EINVAL);
+    if (operation == TASK_START_APP || operation == TASK_UNINSTALL_APP) {
+        if (!hf_app_id_valid(path))
+            return rejected_promise(ctx, "invalid app ID", EINVAL);
+        if (operation == TASK_START_APP && !hf_app_installed(path))
+            return rejected_promise(ctx, "app is not installed", ENOENT);
+        if (operation == TASK_UNINSTALL_APP && !hf_app_uninstall_allowed(path))
+            return rejected_promise(ctx, "app does not allow uninstall", EPERM);
+    }
     if (pipe(fds) != 0) {
         saved_error = errno;
         return rejected_promise(ctx, "pipe", saved_error);
@@ -263,7 +280,7 @@ static JSValue start_task(JSContext *ctx, const char *path, int install)
         }
         if (make_paths(getpid(), log_path, sizeof(log_path), status_path, sizeof(status_path)) != 0)
             _exit(1);
-        task_worker(path, install, log_path, status_path);
+        task_worker(path, operation, log_path, status_path);
     }
 
     close(fds[1]);
@@ -313,7 +330,7 @@ static JSValue js_install_amr(JSContext *ctx, JSValueConst this_val,
             return rejected_promise(ctx, "installAmr", EPERM);
         }
     }
-    result = start_task(ctx, path, 1);
+    result = start_task(ctx, path, TASK_INSTALL_AMR);
     JS_FreeCString(ctx, path);
     return result;
 }
@@ -342,7 +359,7 @@ static JSValue js_update_amr(JSContext *ctx, JSValueConst this_val,
         JS_FreeCString(ctx, path);
         return rejected_promise(ctx, "updateAmr", EPERM);
     }
-    result = start_task(ctx, path, 2);
+    result = start_task(ctx, path, TASK_SELF_UPDATE);
     JS_FreeCString(ctx, path);
     return result;
 }
@@ -384,7 +401,7 @@ static JSValue js_run_script(JSContext *ctx, JSValueConst this_val,
     if (argc < 1) return rejected_promise(ctx, "runScript", EINVAL);
     path = JS_ToCString(ctx, argv[0]);
     if (!path) return JS_EXCEPTION;
-    result = start_task(ctx, path, 0);
+    result = start_task(ctx, path, TASK_RUN_SCRIPT);
     JS_FreeCString(ctx, path);
     return result;
 }
@@ -435,6 +452,63 @@ typedef struct {
     char *text;
     size_t length;
 } pagination_line;
+
+static JSValue js_list_apps(JSContext *ctx, JSValueConst this_val,
+                            int argc, JSValueConst *argv)
+{
+    char *json;
+    int result;
+    JSValue apps;
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    json = malloc(128 * 1024);
+    if (!json)
+        return rejected_promise(ctx, "listApps", ENOMEM);
+    result = hf_apps_list_json(json, 128 * 1024);
+    if (result != 0) {
+        int saved = errno ? errno : EINVAL;
+        free(json);
+        return rejected_promise(ctx, "listApps", saved);
+    }
+    apps = JS_ParseJSON(ctx, json, strlen(json), "<installed-apps>");
+    free(json);
+    if (JS_IsException(apps))
+        return apps;
+    return resolved(ctx, apps);
+}
+
+static JSValue js_start_app(JSContext *ctx, JSValueConst this_val,
+                            int argc, JSValueConst *argv)
+{
+    const char *appid;
+    JSValue task;
+    (void)this_val;
+    if (argc < 1)
+        return rejected_promise(ctx, "startApp", EINVAL);
+    appid = JS_ToCString(ctx, argv[0]);
+    if (!appid)
+        return JS_EXCEPTION;
+    task = start_task(ctx, appid, TASK_START_APP);
+    JS_FreeCString(ctx, appid);
+    return task;
+}
+
+static JSValue js_uninstall_app(JSContext *ctx, JSValueConst this_val,
+                                int argc, JSValueConst *argv)
+{
+    const char *appid;
+    JSValue task;
+    (void)this_val;
+    if (argc < 1)
+        return rejected_promise(ctx, "uninstallApp", EINVAL);
+    appid = JS_ToCString(ctx, argv[0]);
+    if (!appid)
+        return JS_EXCEPTION;
+    task = start_task(ctx, appid, TASK_UNINSTALL_APP);
+    JS_FreeCString(ctx, appid);
+    return task;
+}
 
 static int utf8_codepoint(const char *text, size_t length, size_t *consumed)
 {
@@ -783,6 +857,9 @@ static int module_init(JSContext *ctx, JSModuleDef *m)
     JS_SetPropertyStr(ctx, api, "installAmr", JS_NewCFunction(ctx, js_install_amr, "installAmr", 1));
     JS_SetPropertyStr(ctx, api, "updateAmr", JS_NewCFunction(ctx, js_update_amr, "updateAmr", 1));
     JS_SetPropertyStr(ctx, api, "amrInfo", JS_NewCFunction(ctx, js_amr_info, "amrInfo", 1));
+    JS_SetPropertyStr(ctx, api, "listApps", JS_NewCFunction(ctx, js_list_apps, "listApps", 0));
+    JS_SetPropertyStr(ctx, api, "startApp", JS_NewCFunction(ctx, js_start_app, "startApp", 1));
+    JS_SetPropertyStr(ctx, api, "uninstallApp", JS_NewCFunction(ctx, js_uninstall_app, "uninstallApp", 1));
     JS_SetPropertyStr(ctx, api, "runScript", JS_NewCFunction(ctx, js_run_script, "runScript", 1));
     JS_SetPropertyStr(ctx, api, "taskStatus", JS_NewCFunction(ctx, js_task_status, "taskStatus", 1));
     JS_SetPropertyStr(ctx, api, "buildPages", JS_NewCFunction(ctx, js_build_pages, "buildPages", 3));

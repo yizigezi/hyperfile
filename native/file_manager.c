@@ -204,3 +204,47 @@ int hf_fm_resolve_file(const char *root, const char *relative, char *out, size_t
     if (!S_ISREG(st.st_mode) || S_ISLNK(st.st_mode)) { errno = EINVAL; return -1; }
     return 0;
 }
+
+/* Open each path component without following symlinks, returning the file descriptor. */
+int hf_fm_open_regular(const char *root, const char *relative, struct stat *info)
+{
+    int current = -1;
+    const char *part;
+    if (!root || !relative || !*relative || !info || !valid_relative(relative)) {
+        errno = EINVAL;
+        return -1;
+    }
+    current = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (current < 0)
+        return -1;
+    part = relative;
+    for (;;) {
+        const char *end = strchr(part, '/');
+        size_t length = end ? (size_t)(end - part) : strlen(part);
+        char component[NAME_MAX + 1];
+        int next;
+        if (!length || length > NAME_MAX) {
+            close(current);
+            errno = EINVAL;
+            return -1;
+        }
+        memcpy(component, part, length);
+        component[length] = '\0';
+        next = openat(current, component, O_RDONLY | O_NOFOLLOW |
+                      (end ? O_DIRECTORY : 0));
+        close(current);
+        if (next < 0)
+            return -1;
+        current = next;
+        if (!end)
+            break;
+        part = end + 1;
+    }
+    if (fstat(current, info) != 0 || !S_ISREG(info->st_mode)) {
+        int saved = errno ? errno : EINVAL;
+        close(current);
+        errno = saved;
+        return -1;
+    }
+    return current;
+}

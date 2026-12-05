@@ -12,7 +12,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="$ROOT/native/http_server.c $ROOT/native/web_shell.c $ROOT/native/http_plugin.c"
+SRC="$ROOT/native/http_server.c $ROOT/native/web_shell.c $ROOT/native/file_manager.c $ROOT/native/app_manager.c $ROOT/native/http_plugin.c"
 INC="$ROOT/native"
 OUT_DIR="$ROOT/native/dist"
 OUT="$OUT_DIR/libjsapi_hyperfile_http.so"
@@ -83,12 +83,16 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 if [ "${1:-}" = "--test" ]; then
-  echo "== 本地测试版 hf-server（x86） =="
+  echo "== 本地 HTTP server + app manager tests (host) =="
   mkdir -p "$OUT_DIR"
-  cc -O2 -g -I "$INC" "$ROOT/native/http_server.c" "$ROOT/native/web_shell.c" "$ROOT/native/file_manager.c" \
+  cc -O2 -g -I "$INC" "$ROOT/native/http_server.c" "$ROOT/native/web_shell.c" "$ROOT/native/file_manager.c" "$ROOT/native/app_manager.c" \
     "$ROOT/native/amr_info.c" "$ROOT/native/amr_update.c" "$ROOT/native/test_main.c" \
     -lpthread -o "$ROOT/native/dist/hf-server"
-  echo "产出: $ROOT/native/dist/hf-server <port> <upload_dir>"
+  cc -O2 -g -I "$INC" "$ROOT/native/app_manager.c" "$ROOT/native/file_manager.c" \
+    "$ROOT/native/app_manager_test.c" -o "$ROOT/native/dist/app-manager-test"
+  "$ROOT/native/dist/app-manager-test"
+  python3 "$ROOT/tools/test-http-server.py" "$ROOT/native/dist/hf-server"
+  echo "HTTP server and app manager tests passed"
   exit 0
 fi
 
