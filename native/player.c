@@ -332,6 +332,8 @@ struct session {
     int rect_h;
     int fps;
     int transpose;
+    int portrait;
+    int scale_mode; /* 0=preserve aspect ratio, 1=stretch to fill */
     long start_ms;
     long duration_ms;
     long position_ms;
@@ -541,8 +543,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     pid_t pid;
     char ss[32];
     char rbuf[32];
-    char vf[128]; /* scale+transpose（弹幕烧帧已移除：drawtext×4 逐帧渲染占解码预算 ~20%，
-                   * 是弱视频卡顿主因——2026-10-01 用户实测关弹幕即流畅） */
+    char vf[256]; /* portrait rotation + scale mode + framebuffer orientation */
     char arbuf[16]; /* 音频采样率（蓝牙 48000 / 内置 44100） */
     char hdr[544]; /* "Referer: <url>\r\n"，仅当设置了 referer 才用 */
     char logfd_path_check[8];
@@ -596,12 +597,28 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
         }
     }
     if (with_audio) fcntl(apipe[1], F_SETPIPE_SZ, 262144);
-    /* 输出帧是"物理方向"的矩形（已转置），因此 scale 用 (out_h, out_w)。
-     * 弹幕烧帧已移除（v2.7.0）：drawtext×4 reload=1 逐帧重渲染文字占解码预算 ~20%，
-     * 弱稿件上把软解压到 1x 以下（CPU 100% 实证）→ 用户决策整体移除弹幕功能。 */
-    snprintf(vf, sizeof(vf),
-             "scale=%d:%d,transpose=%d,format=rgb32",
-             s->out_h, s->out_w, s->transpose);
+    /* Raw portrait streams are rotated to landscape before scaling. The final transpose
+     * maps the landscape UI frame into X5's portrait framebuffer coordinates. */
+    if (s->portrait) {
+        if (s->scale_mode) {
+            snprintf(vf, sizeof(vf),
+                     "transpose=1,scale=%d:%d,transpose=%d,format=rgb32",
+                     s->out_h, s->out_w, s->transpose);
+        } else {
+            snprintf(vf, sizeof(vf),
+                     "transpose=1,scale=%d:%d:force_original_aspect_ratio=decrease,"
+                     "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,transpose=%d,format=rgb32",
+                     s->out_h, s->out_w, s->out_h, s->out_w, s->transpose);
+        }
+    } else if (s->scale_mode) {
+        snprintf(vf, sizeof(vf), "scale=%d:%d,transpose=%d,format=rgb32",
+                 s->out_h, s->out_w, s->transpose);
+    } else {
+        snprintf(vf, sizeof(vf),
+                 "scale=%d:%d:force_original_aspect_ratio=decrease,"
+                 "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,transpose=%d,format=rgb32",
+                 s->out_h, s->out_w, s->out_h, s->out_w, s->transpose);
+    }
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(start_ms / 1000), (long)(start_ms % 1000));
     snprintf(rbuf, sizeof(rbuf), "%d", s->fps);
     snprintf(arbuf, sizeof(arbuf), "%d", s->audio_rate > 0 ? s->audio_rate : 44100);
@@ -682,6 +699,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             argv[i++] = AV_PREFETCH_PACKETS_VIDEO_STR; /* v2.2.0 输入线程预取压缩包（≈15~25s） */
             argv[i++] = "-ss";
             argv[i++] = ss;
+            argv[i++] = "-noautorotate";
             argv[i++] = "-i";
             argv[i++] = s->input;
             if (with_audio && s->audio_input[0]) {
@@ -1891,9 +1909,9 @@ static JSValue mk_str(JSContext *ctx, const char *k, const char *v, JSValue obj)
     return obj;
 }
 
-/* Probe duration from local container metadata without decoding the full file.
- * Bound the wait so a damaged/odd file cannot block player startup indefinitely. */
-static long probe_duration_ms(const char *input) {
+/* Probe duration and coded dimensions from local container metadata without decoding the file.
+ * -noautorotate keeps coded width/height stable; the player applies its own portrait policy. */
+static long probe_duration_ms(const char *input, int *video_width, int *video_height) {
     int p[2] = { -1, -1 };
     pid_t pid;
     char output[8192];
@@ -1903,8 +1921,11 @@ static long probe_duration_ms(const char *input) {
     struct pollfd pfd;
     const char *path = input;
     char *duration;
+    char *video;
     int hours = 0, minutes = 0;
     double seconds = 0.0;
+    if (video_width) *video_width = 0;
+    if (video_height) *video_height = 0;
     if (!input || !input[0] || is_http_url(input)) return 0;
     if (strncmp(path, "file://", 7) == 0) path += 7;
     if (!path[0] || path[0] == '-') return 0;
@@ -1912,7 +1933,7 @@ static long probe_duration_ms(const char *input) {
     pid = fork();
     if (pid < 0) { close(p[0]); close(p[1]); return 0; }
     if (pid == 0) {
-        char *argv[] = { "ffmpeg", "-hide_banner", "-i", (char *)path, NULL };
+        char *argv[] = { "ffmpeg", "-hide_banner", "-noautorotate", "-i", (char *)path, NULL };
         int nullfd = open("/dev/null", O_WRONLY);
         dup2(p[1], STDERR_FILENO);
         if (nullfd >= 0) { dup2(nullfd, STDOUT_FILENO); close(nullfd); }
@@ -1935,6 +1956,29 @@ static long probe_duration_ms(const char *input) {
     close(p[0]);
     if (!exited) { kill(pid, SIGKILL); waitpid(pid, &status, 0); }
     output[used] = '\\0';
+    video = strstr(output, "Video:");
+    if (video) {
+        char *q = video + 6;
+        while (*q) {
+            if (*q >= '0' && *q <= '9') {
+                char *end = NULL;
+                long width = strtol(q, &end, 10);
+                if (end && *end == 'x' && end[1] >= '0' && end[1] <= '9') {
+                    char *height_end = NULL;
+                    long height = strtol(end + 1, &height_end, 10);
+                    if (height_end != end + 1 && width > 0 && height > 0 &&
+                        width <= 8192 && height <= 8192) {
+                        if (video_width) *video_width = (int)width;
+                        if (video_height) *video_height = (int)height;
+                        break;
+                    }
+                }
+                q = end && end > q ? end : q + 1;
+            } else {
+                q++;
+            }
+        }
+    }
     duration = strstr(output, "Duration: ");
     if (!duration || sscanf(duration + 10, "%d:%d:%lf", &hours, &minutes, &seconds) != 3 ||
         hours < 0 || minutes < 0 || minutes >= 60 || seconds < 0.0 || seconds >= 60.0) return 0;
@@ -1984,6 +2028,9 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     int y = 0;
     int w = 0;
     int h = 0;
+    int scaleMode = 0;
+    int videoWidth = 0;
+    int videoHeight = 0;
     const char *audioDevice = NULL;
     const char *userAgent = NULL;
     const char *referer = NULL;
@@ -2085,6 +2132,9 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     }
     /* DASH 第二输入（音频轨）：所有参数/资源校验通过后解析 —— 之后仅剩成功路径，
      * 失败 return 无需清理本字符串 */
+    if (argc > 14 && !JS_IsUndefined(argv[14]) && !JS_IsNull(argv[14])) {
+        JS_ToInt32(ctx, &scaleMode, argv[14]);
+    }
     if (argc > 13 && !JS_IsUndefined(argv[13]) && !JS_IsNull(argv[13])) {
         const char *ai = JS_ToCString(ctx, argv[13]);
         if (ai && ai[0]) {
@@ -2115,9 +2165,13 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     s->rect_h = h;
     s->fps = fps;
     s->transpose = (transpose == 2) ? 2 : 1;
-    /* Probe local media metadata when the caller has no duration. Network streams remain unknown/live. */
-    if (durationMs <= 0 && !is_http_url(input) && !s->audio_input[0]) {
-        durationMs = probe_duration_ms(input);
+    s->scale_mode = scaleMode ? 1 : 0;
+    s->portrait = 0;
+    /* Probe local media dimensions on every open; duration is filled only when not supplied. */
+    if (!is_http_url(input) && !s->audio_input[0]) {
+        long probedDuration = probe_duration_ms(input, &videoWidth, &videoHeight);
+        s->portrait = videoHeight > videoWidth && videoWidth > 0;
+        if (durationMs <= 0) durationMs = (int)probedDuration;
     }
     s->duration_ms = durationMs > 0 ? durationMs : 0;
     s->frame_valid = 0;
@@ -2424,7 +2478,7 @@ static JSValue js_info(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
 
 static int player_module_init(JSContext *ctx, JSModuleDef *m) {
     JSValue def = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, def, "open", JS_NewCFunction(ctx, js_open, "open", 13));
+    JS_SetPropertyStr(ctx, def, "open", JS_NewCFunction(ctx, js_open, "open", 15));
     JS_SetPropertyStr(ctx, def, "pauseRender", JS_NewCFunction(ctx, js_pauseRender, "pauseRender", 0));
     JS_SetPropertyStr(ctx, def, "resumeRender", JS_NewCFunction(ctx, js_resumeRender, "resumeRender", 0));
     JS_SetPropertyStr(ctx, def, "pause", JS_NewCFunction(ctx, js_pause, "pause", 0));
@@ -2436,7 +2490,7 @@ static int player_module_init(JSContext *ctx, JSModuleDef *m) {
     JS_SetPropertyStr(ctx, def, "release", JS_NewCFunction(ctx, js_release, "release", 0));
     JS_SetPropertyStr(ctx, def, "info", JS_NewCFunction(ctx, js_info, "info", 0));
     JS_SetModuleExport(ctx, m, "default", def);
-    JS_SetModuleExport(ctx, m, "open", JS_NewCFunction(ctx, js_open, "open", 13));
+    JS_SetModuleExport(ctx, m, "open", JS_NewCFunction(ctx, js_open, "open", 15));
     JS_SetModuleExport(ctx, m, "pause", JS_NewCFunction(ctx, js_pause, "pause", 0));
     JS_SetModuleExport(ctx, m, "resume", JS_NewCFunction(ctx, js_resume, "resume", 0));
     JS_SetModuleExport(ctx, m, "seek", JS_NewCFunction(ctx, js_seek, "seek", 1));
