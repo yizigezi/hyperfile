@@ -17,15 +17,11 @@
         <text class="image-error-message">{{ error }}</text>
       </div>
       <scroller v-else class="reader-scroll-area image-scroll-area" scroll-x="true" scroll-y="true" show-scrollbar="false">
-        <div class="image-canvas" :style="{width: scalePercent, height: scalePercent}">
-          <image
-            class="image-content"
-            :src="imageSource"
-            width="100%"
-            height="100%"
-            mode="aspectFit"
-          />
-        </div>
+        <image
+          class="image-content"
+          :src="imageSource"
+          :style="{width: imageWidth}"
+        />
       </scroller>
     </div>
 
@@ -45,7 +41,6 @@
 
 <script>
 import { fs } from '../../utils/FileSystem/FileSystem.js'
-import { scaleImagePercent } from '../../utils/FileViewer.js'
 
 function isDirectory(stat) {
   if (!stat) return false
@@ -67,8 +62,8 @@ export default {
     }
   },
   computed: {
-    scalePercent() {
-      return scaleImagePercent(this.zoom)
+    imageWidth() {
+      return Math.round(624 * this.zoom) + 'px'
     }
   },
   methods: {
@@ -130,8 +125,7 @@ export default {
 
 .image-name { width: 60px; max-height: 72px; overflow: hidden; text-overflow: ellipsis; }
 .image-zoom-label { color: @primary; font-weight: bold; }
-.image-canvas { width: 624px; height: 230px; min-width: 624px; min-height: 230px; align-items: center; justify-content: center; }
-.image-content { width: 100%; height: 100%; object-fit: contain; }
+.image-content { display: block; }
 .image-error { align-items: center; justify-content: center; }
 .image-error-title { color: @error; font-size: 18px; font-weight: bold; }
 .image-error-message { color: @on-surface-variant; font-size: 14px; margin-top: 8px; text-align: center; }
