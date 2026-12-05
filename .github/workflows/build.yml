@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - master
+      - 'feature/**'
   pull_request:
     branches:
       - master
+      - 'feature/**'
   workflow_dispatch:
 
 permissions:
@@ -43,6 +45,9 @@ jobs:
 
       - name: Build standalone HTTP daemon and controller (X7P / ARM64)
         run: bash tools/build-httpd.sh arm64
+
+      - name: Build X5 native video player (ARMv7)
+        run: npm run build:native:video
 
       - name: Generate build metadata
         run: |
