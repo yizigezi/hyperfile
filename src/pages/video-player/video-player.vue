@@ -38,8 +38,9 @@
 import PageFrame from '../../components/PageFrame.vue'
 
 // X5 的逻辑 UI 为 800×254，但 /dev/fb0 是 254×800 竖向坐标。
-// 中间逻辑区域 (68,12,656,230) 顺时针映射到 framebuffer (12,68,230,656)。
-const VIDEO_FB_RECT = { transpose: 1, x: 12, y: 68, width: 230, height: 656 }
+// 当前面板方向需要逆时针转置，避免画面上下倒置。
+// 中间逻辑区域 (68,12,656,230) 映射到 framebuffer (12,76,230,656)。
+const VIDEO_FB_RECT = { transpose: 2, x: 12, y: 76, width: 230, height: 656 }
 
 export default {
   name: 'video-player',
