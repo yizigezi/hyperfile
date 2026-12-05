@@ -37,6 +37,10 @@
 <script>
 import PageFrame from '../../components/PageFrame.vue'
 
+// X5 的逻辑 UI 为 800×254，但 /dev/fb0 是 254×800 竖向坐标。
+// 中间逻辑区域 (68,12,656,230) 顺时针映射到 framebuffer (12,68,230,656)。
+const VIDEO_FB_RECT = { transpose: 1, x: 12, y: 68, width: 230, height: 656 }
+
 export default {
   name: 'video-player',
   components: { PageFrame },
@@ -104,9 +108,13 @@ export default {
         if (!this.player || typeof this.player.open !== 'function') {
           throw new Error('原生播放器模块未提供 open()')
         }
-        // X5 逻辑屏幕 800×254；左右栏固定为 68px / 76px，中间视频区域为 656×230。
-        // 本机视频默认 24fps，音频开启，transpose=1 与 X5 framebuffer 方向匹配。
-        const result = this.player.open(this.filePath, 0, 0, 24, 1, 1, 68, 12, 656, 230)
+        // open() 的 x/y/w/h 是 /dev/fb0 原始坐标，不是横屏 UI 坐标。
+        // 逻辑中间区域 656×230 映射为物理 framebuffer 230×656，顺时针转置后写入。
+        const rect = VIDEO_FB_RECT
+        const result = this.player.open(
+          this.filePath, 0, 0, 24, 1,
+          rect.transpose, rect.x, rect.y, rect.width, rect.height
+        )
         if (!result || result.ok !== true) {
           throw new Error(result && result.error ? result.error : '原生播放器启动失败')
         }
