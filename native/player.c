@@ -699,7 +699,6 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             argv[i++] = AV_PREFETCH_PACKETS_VIDEO_STR; /* v2.2.0 输入线程预取压缩包（≈15~25s） */
             argv[i++] = "-ss";
             argv[i++] = ss;
-            argv[i++] = "-noautorotate";
             argv[i++] = "-i";
             argv[i++] = s->input;
             if (with_audio && s->audio_input[0]) {
@@ -1910,8 +1909,8 @@ static JSValue mk_str(JSContext *ctx, const char *k, const char *v, JSValue obj)
     return obj;
 }
 
-/* Probe duration and coded dimensions from local container metadata without decoding the file.
- * -noautorotate keeps coded width/height stable; the player applies its own portrait policy. */
+/* Probe duration and display dimensions from local metadata without decoding the file.
+ * FFmpeg's default autorotation is also used during playback; account for display-matrix rotation here. */
 static long probe_duration_ms(const char *input, int *video_width, int *video_height) {
     int p[2] = { -1, -1 };
     pid_t pid;
@@ -1923,8 +1922,10 @@ static long probe_duration_ms(const char *input, int *video_width, int *video_he
     const char *path = input;
     char *duration;
     char *video;
+    char *rotation;
     int hours = 0, minutes = 0;
     double seconds = 0.0;
+    double rotation_degrees = 0.0;
     if (video_width) *video_width = 0;
     if (video_height) *video_height = 0;
     if (!input || !input[0] || is_http_url(input)) return 0;
@@ -1934,7 +1935,7 @@ static long probe_duration_ms(const char *input, int *video_width, int *video_he
     pid = fork();
     if (pid < 0) { close(p[0]); close(p[1]); return 0; }
     if (pid == 0) {
-        char *argv[] = { "ffmpeg", "-hide_banner", "-noautorotate", "-i", (char *)path, NULL };
+        char *argv[] = { "ffmpeg", "-hide_banner", "-i", (char *)path, NULL };
         int nullfd = open("/dev/null", O_WRONLY);
         dup2(p[1], STDERR_FILENO);
         if (nullfd >= 0) { dup2(nullfd, STDOUT_FILENO); close(nullfd); }
@@ -1977,6 +1978,19 @@ static long probe_duration_ms(const char *input, int *video_width, int *video_he
                 q = end && end > q ? end : q + 1;
             } else {
                 q++;
+            }
+        }
+    }
+    rotation = strstr(output, "rotation of ");
+    if (rotation && sscanf(rotation + 12, "%lf", &rotation_degrees) == 1) {
+        while (rotation_degrees > 180.0) rotation_degrees -= 360.0;
+        while (rotation_degrees < -180.0) rotation_degrees += 360.0;
+        if ((rotation_degrees > 45.0 && rotation_degrees < 135.0) ||
+            (rotation_degrees < -45.0 && rotation_degrees > -135.0)) {
+            int swap = video_width ? *video_width : 0;
+            if (video_width && video_height) {
+                *video_width = *video_height;
+                *video_height = swap;
             }
         }
     }
