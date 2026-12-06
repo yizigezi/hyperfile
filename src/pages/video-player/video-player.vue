@@ -27,20 +27,17 @@
       <div class="rail-button" @click="seekBy(10000)">
         <text class="video-rail-label">+10s</text>
       </div>
-      <div class="rail-button rail-button-accent" @click="stopPlayback">
-        <text class="video-rail-label">停止</text>
-      </div>
-      <div class="video-settings-button" @click="settingsVisible = true">
+      <div class="video-settings-button" @click="openSettings">
         <text class="video-rail-label">设置</text>
       </div>
     </template>
 
     <template slot="dialog">
-      <div class="dialog-mask page-frame-dialog-mask" v-if="settingsVisible" @click="settingsVisible = false">
+      <div class="dialog-mask page-frame-dialog-mask" v-if="settingsVisible" @click="closeSettings">
         <div class="dialog-card video-settings-card" @click.stop>
           <div class="reader-panel-header" :style="{flexDirection: 'row'}">
             <text class="dialog-title">播放设置</text>
-            <div class="reader-panel-close" @click="settingsVisible = false">
+            <div class="reader-panel-close" @click="closeSettings">
               <image class="material-icon" src="/assets/icons/close.png" />
             </div>
           </div>
@@ -163,6 +160,12 @@ export default {
       this.pollTimer = setInterval(this.refreshStatus, 500)
       this.refreshStatus()
     },
+    openSettings() {
+      this.settingsVisible = true
+    },
+    closeSettings() {
+      this.settingsVisible = false
+    },
     changeAspectMode(mode) {
       if (mode !== 'stretch' && mode !== 'contain') return
       if (this.aspectMode === mode) {
@@ -227,17 +230,6 @@ export default {
       } catch (e) {
         this.error = e && e.message ? e.message : String(e)
       }
-    },
-    stopPlayback() {
-      if (!this.player) return
-      try {
-        this.player.stop()
-      } catch (e) {
-        this.error = e && e.message ? e.message : String(e)
-      }
-      this.started = false
-      this.playing = false
-      this.state = 'idle'
     },
     releasePlayer() {
       if (!this.player) return
