@@ -21,6 +21,8 @@
           class="image-content"
           :src="imageSource"
           :style="{width: imageWidth}"
+          @load="onImageLoad"
+          @error="onImageError"
         />
       </scroller>
     </div>
@@ -58,7 +60,8 @@ export default {
       zoom: 1,
       error: '',
       loading: false,
-      loadGeneration: 0
+      loadGeneration: 0,
+      imageSourceMode: 'uri'
     }
   },
   computed: {
@@ -90,6 +93,7 @@ export default {
       this.filePath = path
       this.fileName = String(target.name || target.path)
       this.imageSource = ''
+      this.imageSourceMode = 'uri'
       this.error = ''
       this.zoom = 1
       this.loading = true
@@ -97,6 +101,8 @@ export default {
         const stat = await fs.stat(path)
         if (generation !== this.loadGeneration) return
         if (isDirectory(stat)) throw new Error('目标路径是文件夹')
+        // Falcon builds differ: some image loaders accept file:// URIs, while
+        // others require the absolute filesystem path. Try both at runtime.
         this.imageSource = path.startsWith('file://') ? path : 'file://' + path
       } catch (e) {
         if (generation === this.loadGeneration) {
@@ -105,6 +111,17 @@ export default {
       } finally {
         if (generation === this.loadGeneration) this.loading = false
       }
+    },
+    onImageLoad() {
+      this.error = ''
+    },
+    onImageError() {
+      if (this.imageSourceMode === 'uri') {
+        this.imageSourceMode = 'path'
+        this.imageSource = this.filePath
+        return
+      }
+      this.error = '图片组件无法读取此文件。路径：' + this.filePath
     },
     changeZoom(delta) {
       const next = Math.max(0.5, Math.min(3, this.zoom + delta))
