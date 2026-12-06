@@ -7,7 +7,7 @@
   几何沿 readex-nt：左轨 68 / 右轨 76 / 文本区 624×230（800×254 横屏）
 -->
 <template>
-  <PageFrame ref="pageFrame">
+  <PageFrame dialog-target="reader">
     <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
@@ -49,10 +49,14 @@
             <image class="material-icon" src="/assets/icons/close.png" />
           </div>
         </div>
-        <scroller class="toc-scroll" scroll-y="true" show-scrollbar="false">
-          <div class="toc-row" v-for="(chapter, index) in chapters" :key="index" @click="jumpToChapter(index)">
-            <text :class="index === currentChapter ? 'toc-label toc-label-active' : 'toc-label'">{{ chapter.title }}</text>
-            <text class="toc-page">{{ chapter.page + 1 }}</text>
+        <scroller class="toc-scroll" scroll-x="true" show-scrollbar="false">
+          <div class="toc-columns">
+            <div class="toc-column" v-for="(column, columnIndex) in chapterColumns" :key="columnIndex">
+              <div class="toc-row" v-for="chapter in column" :key="chapter.index" @click="jumpToChapter(chapter.index)">
+                <text :class="chapter.index === currentChapter ? 'toc-label toc-label-active' : 'toc-label'">{{ chapter.title }}</text>
+                <text class="toc-page">{{ chapter.page + 1 }}</text>
+              </div>
+            </div>
           </div>
         </scroller>
       </div>
@@ -220,6 +224,18 @@ export default {
     },
     currentChapter() {
       return chapterIndexOf(this.chapters, this.currentPage)
+    },
+    chapterColumns() {
+      const columns = []
+      for (let i = 0; i < this.chapters.length; i += 2) {
+        const column = []
+        column.push(Object.assign({ index: i }, this.chapters[i]))
+        if (this.chapters[i + 1]) {
+          column.push(Object.assign({ index: i + 1 }, this.chapters[i + 1]))
+        }
+        columns.push(column)
+      }
+      return columns
     }
   },
   methods: {
@@ -369,7 +385,7 @@ export default {
     jumpToChapter(index) {
       const chapter = this.chapters[index]
       if (chapter) this.goToPage(chapter.page)
-      this.tocVisible = false
+      this.closeDialog()
     },
     toggleToc() {
       if (this.tocVisible) {
@@ -378,7 +394,10 @@ export default {
       }
       this.tocVisible = true
       this.settingsVisible = false
-      this.$refs.pageFrame.openDialog()
+      $falcon.trigger('hyperfile:page-frame-dialog', {
+        target: 'reader',
+        visible: true
+      })
     },
     toggleSettings() {
       if (this.settingsVisible) {
@@ -387,12 +406,18 @@ export default {
       }
       this.settingsVisible = true
       this.tocVisible = false
-      this.$refs.pageFrame.openDialog()
+      $falcon.trigger('hyperfile:page-frame-dialog', {
+        target: 'reader',
+        visible: true
+      })
     },
     closeDialog() {
       this.tocVisible = false
       this.settingsVisible = false
-      if (this.$refs.pageFrame) this.$refs.pageFrame.closeDialog()
+      $falcon.trigger('hyperfile:page-frame-dialog', {
+        target: 'reader',
+        visible: false
+      })
     },
     changeFontSize(delta) {
       const size = this.settings.fontSize + delta

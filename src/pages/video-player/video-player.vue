@@ -1,5 +1,5 @@
 <template>
-  <PageFrame ref="pageFrame">
+  <PageFrame dialog-target="video-player">
     <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
@@ -166,11 +166,17 @@ export default {
         return
       }
       this.settingsVisible = true
-      this.$refs.pageFrame.openDialog()
+      $falcon.trigger('hyperfile:page-frame-dialog', {
+        target: 'video-player',
+        visible: true
+      })
     },
     closeSettings() {
       this.settingsVisible = false
-      if (this.$refs.pageFrame) this.$refs.pageFrame.closeDialog()
+      $falcon.trigger('hyperfile:page-frame-dialog', {
+        target: 'video-player',
+        visible: false
+      })
     },
     changeAspectMode(mode) {
       if (mode !== 'stretch' && mode !== 'contain') return

@@ -29,21 +29,27 @@
 <script>
 export default {
   name: 'PageFrame',
+  props: {
+    dialogTarget: {
+      type: String,
+      default: 'default'
+    }
+  },
   data() {
     return {
       dialogVisible: false
     }
   },
-  methods: {
-    openDialog() {
-      this.dialogVisible = true
-    },
-    closeDialog() {
-      this.dialogVisible = false
-    },
-    toggleDialog() {
-      this.dialogVisible = !this.dialogVisible
+  created() {
+    this.onPageFrameDialog = (event) => {
+      const data = event && event.data ? event.data : {}
+      if (data.target !== this.dialogTarget) return
+      this.dialogVisible = !!data.visible
     }
+    $falcon.on('hyperfile:page-frame-dialog', this.onPageFrameDialog)
+  },
+  beforeDestroy() {
+    $falcon.off('hyperfile:page-frame-dialog', this.onPageFrameDialog)
   }
 }
 </script>
