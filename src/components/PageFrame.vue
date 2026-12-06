@@ -4,13 +4,21 @@
       <slot name="back"></slot>
     </div>
     <div class="page-frame-left">
-      <slot name="left"></slot>
+      <scroller class="page-frame-left-scroll" scroll-y="true" show-scrollbar="false">
+        <div class="page-frame-left-content">
+          <slot name="left"></slot>
+        </div>
+      </scroller>
     </div>
     <div class="page-frame-center">
       <slot name="center"></slot>
     </div>
     <div class="page-frame-right">
-      <slot name="right"></slot>
+      <scroller class="page-frame-right-scroll" scroll-y="true" show-scrollbar="false">
+        <div class="page-frame-right-content">
+          <slot name="right"></slot>
+        </div>
+      </scroller>
     </div>
     <slot name="dialog"></slot>
   </div>
@@ -44,14 +52,27 @@ export default {
   z-index: 20;
 }
 
+/* 左侧顶部 64px 为返回按钮安全区，插槽内容只占用其下方空间。 */
 .page-frame-left {
   width: 68px;
   height: 100%;
   flex-shrink: 0;
   flex-direction: column;
+  padding-top: 64px;
+}
+
+.page-frame-left-scroll {
+  width: 68px;
+  height: 0;
+  flex: 1;
+}
+
+.page-frame-left-content {
+  width: 68px;
+  min-height: 100%;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px 0;
 }
 
 .page-frame-center {
@@ -67,8 +88,19 @@ export default {
   height: 100%;
   flex-shrink: 0;
   flex-direction: column;
+}
+
+.page-frame-right-scroll {
+  width: 76px;
+  height: 0;
+  flex: 1;
+}
+
+.page-frame-right-content {
+  width: 76px;
+  min-height: 100%;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 5px 0;
 }
 </style>
