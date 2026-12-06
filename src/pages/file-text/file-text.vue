@@ -273,6 +273,7 @@ export default {
         const api = providedApi || await this.getNativeOps()
         let bytes = await this.readBytes(api, offset, length)
         if (generation !== this.loadGeneration) return
+        let actualEnd = offset + bytes.length
         let skip = 0
         if (offset > 0) {
           while (skip < bytes.length && bytes[skip] !== 10) skip++
@@ -285,16 +286,14 @@ export default {
             let cut = Math.max(0, Math.min(bytes.length, allowed))
             while (cut > 0 && bytes[cut - 1] !== 10) cut--
             bytes = bytes.slice(0, cut)
+            actualEnd = offset + cut
           }
         }
         if (skip >= bytes.length && bytes.length > 0) skip = 0
         bytes = bytes.slice(skip)
         this.chunkStart = offset + skip
         // The native API clamps reads at EOF; the requested range is bounded by fileSize.
-        this.chunkEnd = Math.min(this.fileSize, offset + length)
-        if (direction === 'previous' && previousBoundary !== null) {
-          this.chunkEnd = Math.min(this.chunkEnd, previousBoundary)
-        }
+        this.chunkEnd = Math.min(this.fileSize, actualEnd)
         this.canGoPrevious = this.chunkStart > 0
         this.canGoNext = this.chunkEnd < this.fileSize
         this.atLatest = this.chunkEnd >= this.fileSize
