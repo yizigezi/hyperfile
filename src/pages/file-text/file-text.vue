@@ -249,7 +249,6 @@ export default {
     },
     async loadChunk(direction, providedApi, providedGeneration) {
       const generation = providedGeneration || ++this.loadGeneration
-      const api = providedApi || await this.getNativeOps()
       this.loading = true
       this.error = ''
       this.warning = ''
@@ -271,6 +270,7 @@ export default {
       }
       length = Math.min(CHUNK_SIZE, Math.max(0, this.fileSize - offset))
       try {
+        const api = providedApi || await this.getNativeOps()
         let bytes = await this.readBytes(api, offset, length)
         if (generation !== this.loadGeneration) return
         let skip = 0
@@ -287,10 +287,10 @@ export default {
             bytes = bytes.slice(0, cut)
           }
         }
+        if (skip >= bytes.length && bytes.length > 0) skip = 0
         bytes = bytes.slice(skip)
         this.chunkStart = offset + skip
-        this.chunkEnd = offset + Math.min(length, (await this.readBytes(api, offset, 0)).length + length)
-        // The native API clamps at EOF; derive the true end from the metadata size.
+        // The native API clamps reads at EOF; the requested range is bounded by fileSize.
         this.chunkEnd = Math.min(this.fileSize, offset + length)
         if (direction === 'previous' && previousBoundary !== null) {
           this.chunkEnd = Math.min(this.chunkEnd, previousBoundary)
