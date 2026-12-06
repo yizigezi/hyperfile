@@ -122,7 +122,7 @@ import {
 } from '../../utils/FileViewer.js'
 
 const CHUNK_SIZE = 128 * 1024
-const LOG_CHUNK_SIZE = 32 * 1024
+const LOG_CHUNK_SIZE = 8 * 1024
 const LARGE_FILE_LIMIT = 512 * 1024
 const STRUCTURED_FILE_LIMIT = 512 * 1024
 
@@ -305,7 +305,7 @@ export default {
           this.warning = '检测到疑似二进制内容，当前分块以十六进制显示。'
         } else {
           let text = decodeUtf8(bytes).replace(this.chunkStart === 0 ? /^\uFEFF/ : /^$^/, '')
-          if (this.isLog && direction === 'latest') {
+          if (this.isLog && direction === 'latest' && offset > 0) {
             const tailLines = text.split(/\r?\n/)
             if (tailLines.length > 10) {
               text = tailLines.slice(-10).join('\n')
@@ -318,7 +318,7 @@ export default {
           if (this.fileSize > CHUNK_SIZE) {
             this.warning = '分段 ' + (this.chunkStart + 1) + '–' + this.chunkEnd + ' / ' + this.fileSize + ' 字节'
           }
-          if (this.sourceRowsTruncated) this.warning += (this.warning ? '；' : '') + (this.isLog && direction === 'latest' ? '已直接显示日志末尾 10 行，可用上一段查看更早内容' : '当前分块行数较多，已限制渲染数量')
+          if (this.sourceRowsTruncated) this.warning += (this.warning ? '；' : '') + (this.isLog && direction === 'latest' && offset > 0 ? '已直接显示日志末尾 10 行，可用上一段查看更早内容' : '当前分块行数较多，已限制渲染数量')
           if (this.fileSize <= STRUCTURED_FILE_LIMIT
             && (this.language === 'json' || this.extension === 'JSONC' || this.language === 'xml')) {
             try {
