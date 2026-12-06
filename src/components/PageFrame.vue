@@ -20,13 +20,31 @@
         </div>
       </scroller>
     </div>
-    <slot name="dialog"></slot>
+    <div class="page-frame-dialog-host" v-if="dialogVisible">
+      <slot name="dialog"></slot>
+    </div>
   </div>
 </template>
 
 <script>
 export default {
-  name: 'PageFrame'
+  name: 'PageFrame',
+  data() {
+    return {
+      dialogVisible: false
+    }
+  },
+  methods: {
+    openDialog() {
+      this.dialogVisible = true
+    },
+    closeDialog() {
+      this.dialogVisible = false
+    },
+    toggleDialog() {
+      this.dialogVisible = !this.dialogVisible
+    }
+  }
 }
 </script>
 
@@ -40,8 +58,12 @@ export default {
 
 /* Shared modal layer for every page using PageFrame.
    Dialog masks render above the rails and center content. */
-.page-frame-dialog-mask {
+.page-frame-dialog-host {
   position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
   z-index: 40;
 }
 

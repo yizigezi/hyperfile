@@ -1,5 +1,5 @@
 <template>
-  <PageFrame>
+  <PageFrame ref="pageFrame">
     <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
@@ -33,11 +33,11 @@
     </template>
 
     <template slot="dialog">
-      <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="toggleSettings">
+      <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="closeSettings">
         <div class="reader-panel" @click.stop>
           <div class="reader-panel-header" :style="{flexDirection: 'row'}">
             <text class="reader-panel-title">播放设置</text>
-            <div class="reader-panel-close" @click="toggleSettings">
+            <div class="reader-panel-close" @click="closeSettings">
               <image class="material-icon" src="/assets/icons/close.png" />
             </div>
           </div>
@@ -161,16 +161,25 @@ export default {
       this.refreshStatus()
     },
     toggleSettings() {
-      this.settingsVisible = !this.settingsVisible
+      if (this.settingsVisible) {
+        this.closeSettings()
+        return
+      }
+      this.settingsVisible = true
+      this.$refs.pageFrame.openDialog()
+    },
+    closeSettings() {
+      this.settingsVisible = false
+      if (this.$refs.pageFrame) this.$refs.pageFrame.closeDialog()
     },
     changeAspectMode(mode) {
       if (mode !== 'stretch' && mode !== 'contain') return
       if (this.aspectMode === mode) {
-        this.settingsVisible = false
+        this.closeSettings()
         return
       }
       this.aspectMode = mode
-      this.settingsVisible = false
+      this.closeSettings()
       if (!this.player || !this.started) return
       const resumePlayback = this.playing
       const position = this.positionMs

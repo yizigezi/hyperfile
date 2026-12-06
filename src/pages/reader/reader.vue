@@ -7,7 +7,7 @@
   几何沿 readex-nt：左轨 68 / 右轨 76 / 文本区 624×230（800×254 横屏）
 -->
 <template>
-  <PageFrame>
+  <PageFrame ref="pageFrame">
     <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
@@ -41,11 +41,11 @@
 
     <template slot="dialog">
     <!-- 目录（小说章节自动生成） -->
-    <div class="reader-panel-mask page-frame-dialog-mask" v-if="tocVisible" @click="tocVisible = false">
+    <div class="reader-panel-mask page-frame-dialog-mask" v-if="tocVisible" @click="closeDialog">
       <div class="toc-panel" @click.stop>
         <div class="reader-panel-header" :style="{flexDirection: 'row'}">
           <text class="reader-panel-title">目录 · {{ chapters.length }} 章</text>
-          <div class="reader-panel-close" @click="tocVisible = false">
+          <div class="reader-panel-close" @click="closeDialog">
             <image class="material-icon" src="/assets/icons/close.png" />
           </div>
         </div>
@@ -59,11 +59,11 @@
     </div>
 
     <!-- 阅读设置 -->
-    <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="settingsVisible = false">
+    <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="closeDialog">
       <div class="reader-panel" @click.stop>
         <div class="reader-panel-header" :style="{flexDirection: 'row'}">
           <text class="reader-panel-title">阅读设置</text>
-          <div class="reader-panel-close" @click="settingsVisible = false">
+          <div class="reader-panel-close" @click="closeDialog">
             <image class="material-icon" src="/assets/icons/close.png" />
           </div>
         </div>
@@ -372,10 +372,27 @@ export default {
       this.tocVisible = false
     },
     toggleToc() {
-      this.tocVisible = !this.tocVisible
+      if (this.tocVisible) {
+        this.closeDialog()
+        return
+      }
+      this.tocVisible = true
+      this.settingsVisible = false
+      this.$refs.pageFrame.openDialog()
     },
     toggleSettings() {
-      this.settingsVisible = !this.settingsVisible
+      if (this.settingsVisible) {
+        this.closeDialog()
+        return
+      }
+      this.settingsVisible = true
+      this.tocVisible = false
+      this.$refs.pageFrame.openDialog()
+    },
+    closeDialog() {
+      this.tocVisible = false
+      this.settingsVisible = false
+      if (this.$refs.pageFrame) this.$refs.pageFrame.closeDialog()
     },
     changeFontSize(delta) {
       const size = this.settings.fontSize + delta
