@@ -122,6 +122,7 @@ import {
 } from '../../utils/FileViewer.js'
 
 const CHUNK_SIZE = 128 * 1024
+const LOG_CHUNK_SIZE = 32 * 1024
 const LARGE_FILE_LIMIT = 512 * 1024
 const STRUCTURED_FILE_LIMIT = 512 * 1024
 
@@ -257,18 +258,19 @@ export default {
       this.sourceRows = []
       this.sourceRowsTruncated = false
       this.mode = 'source'
+      const pageSize = this.isLog ? LOG_CHUNK_SIZE : CHUNK_SIZE
       let offset = 0
-      let length = CHUNK_SIZE
+      let length = pageSize
       let previousBoundary = null
       if (direction === 'latest') {
-        offset = Math.max(0, this.fileSize - CHUNK_SIZE)
+        offset = Math.max(0, this.fileSize - pageSize)
       } else if (direction === 'next') {
         offset = this.chunkEnd
       } else if (direction === 'previous') {
-        offset = Math.max(0, this.chunkStart - CHUNK_SIZE)
+        offset = Math.max(0, this.chunkStart - pageSize)
         previousBoundary = this.chunkStart
       }
-      length = Math.min(CHUNK_SIZE, Math.max(0, this.fileSize - offset))
+      length = Math.min(pageSize, Math.max(0, this.fileSize - offset))
       try {
         const api = providedApi || await this.getNativeOps()
         let bytes = await this.readBytes(api, offset, length)
@@ -302,14 +304,21 @@ export default {
           this.hexLines = makeHexPreview(bytes)
           this.warning = '检测到疑似二进制内容，当前分块以十六进制显示。'
         } else {
-          const text = decodeUtf8(bytes).replace(this.chunkStart === 0 ? /^\uFEFF/ : /^$^/, '')
+          let text = decodeUtf8(bytes).replace(this.chunkStart === 0 ? /^\uFEFF/ : /^$^/, '')
+          if (this.isLog && direction === 'latest') {
+            const tailLines = text.split(/\r?\n/)
+            if (tailLines.length > 10) {
+              text = tailLines.slice(-10).join('\n')
+              this.sourceRowsTruncated = true
+            }
+          }
           const lines = makeSourceRows(text, this.language)
           this.sourceRows = lines.rows
-          this.sourceRowsTruncated = lines.truncated
+          this.sourceRowsTruncated = this.sourceRowsTruncated || lines.truncated
           if (this.fileSize > CHUNK_SIZE) {
             this.warning = '分段 ' + (this.chunkStart + 1) + '–' + this.chunkEnd + ' / ' + this.fileSize + ' 字节'
           }
-          if (lines.truncated) this.warning += (this.warning ? '；' : '') + '当前分块行数较多，已限制渲染数量'
+          if (this.sourceRowsTruncated) this.warning += (this.warning ? '；' : '') + (this.isLog && direction === 'latest' ? '已直接显示日志末尾 10 行，可用上一段查看更早内容' : '当前分块行数较多，已限制渲染数量')
           if (this.fileSize <= STRUCTURED_FILE_LIMIT
             && (this.language === 'json' || this.extension === 'JSONC' || this.language === 'xml')) {
             try {
