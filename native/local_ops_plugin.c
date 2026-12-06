@@ -623,6 +623,116 @@ static char *chapter_title(const char *text, size_t length)
 }
 
 
+
+static JSValue js_file_info(JSContext *ctx, JSValueConst this_val,
+                            int argc, JSValueConst *argv)
+{
+    const char *path;
+    struct stat st;
+    int fd, saved;
+    JSValue result;
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "fileInfo requires a path");
+    path = JS_ToCString(ctx, argv[0]);
+    if (!path) return JS_EXCEPTION;
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        saved = errno;
+        JS_FreeCString(ctx, path);
+        return JS_ThrowTypeError(ctx, "fileInfo open failed: %s", strerror(saved));
+    }
+    JS_FreeCString(ctx, path);
+    if (fstat(fd, &st) != 0) {
+        saved = errno;
+        close(fd);
+        return JS_ThrowTypeError(ctx, "fileInfo fstat failed: %s", strerror(saved));
+    }
+    close(fd);
+    if (!S_ISREG(st.st_mode))
+        return JS_ThrowTypeError(ctx, "fileInfo target is not a regular file");
+    result = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, result, "size", JS_NewInt64(ctx, (int64_t)st.st_size));
+    JS_SetPropertyStr(ctx, result, "mtimeMs",
+                      JS_NewInt64(ctx, (int64_t)st.st_mtime * 1000));
+    return result;
+}
+
+static JSValue js_read_range(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    const char *path;
+    int64_t offset;
+    int32_t requested;
+    int fd, saved;
+    struct stat st;
+    uint8_t *buffer;
+    size_t total = 0, length;
+    JSValue result;
+    (void)this_val;
+    if (argc < 3)
+        return JS_ThrowTypeError(ctx, "readRange requires path, offset and length");
+    path = JS_ToCString(ctx, argv[0]);
+    if (!path) return JS_EXCEPTION;
+    if (JS_ToInt64(ctx, &offset, argv[1]) != 0 ||
+        JS_ToInt32(ctx, &requested, argv[2]) != 0) {
+        JS_FreeCString(ctx, path);
+        return JS_EXCEPTION;
+    }
+    if (offset < 0 || requested < 0 || requested > 256 * 1024) {
+        JS_FreeCString(ctx, path);
+        return JS_ThrowRangeError(ctx, "readRange range is invalid or exceeds 256 KiB");
+    }
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        saved = errno;
+        JS_FreeCString(ctx, path);
+        return JS_ThrowTypeError(ctx, "readRange open failed: %s", strerror(saved));
+    }
+    JS_FreeCString(ctx, path);
+    if (fstat(fd, &st) != 0) {
+        saved = errno;
+        close(fd);
+        return JS_ThrowTypeError(ctx, "readRange fstat failed: %s", strerror(saved));
+    }
+    if (!S_ISREG(st.st_mode)) {
+        close(fd);
+        return JS_ThrowTypeError(ctx, "readRange target is not a regular file");
+    }
+    if ((uint64_t)offset > (uint64_t)st.st_size) {
+        close(fd);
+        return JS_ThrowRangeError(ctx, "readRange offset is beyond end of file");
+    }
+    if (lseek(fd, (off_t)offset, SEEK_SET) < 0) {
+        saved = errno;
+        close(fd);
+        return JS_ThrowTypeError(ctx, "readRange seek failed: %s", strerror(saved));
+    }
+    length = (size_t)requested;
+    if ((uint64_t)length > (uint64_t)st.st_size - (uint64_t)offset)
+        length = (size_t)((uint64_t)st.st_size - (uint64_t)offset);
+    buffer = (uint8_t *)malloc(length ? length : 1);
+    if (!buffer) {
+        close(fd);
+        return JS_ThrowOutOfMemory(ctx);
+    }
+    while (total < length) {
+        ssize_t n = read(fd, buffer + total, length - total);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) {
+            saved = errno;
+            free(buffer);
+            close(fd);
+            return JS_ThrowTypeError(ctx, "readRange read failed: %s", strerror(saved));
+        }
+        if (n == 0) break;
+        total += (size_t)n;
+    }
+    close(fd);
+    result = JS_NewArrayBufferCopy(ctx, buffer, total);
+    free(buffer);
+    return result;
+}
+
 static JSValue js_read_binary(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
@@ -864,6 +974,8 @@ static int module_init(JSContext *ctx, JSModuleDef *m)
     JS_SetPropertyStr(ctx, api, "taskStatus", JS_NewCFunction(ctx, js_task_status, "taskStatus", 1));
     JS_SetPropertyStr(ctx, api, "buildPages", JS_NewCFunction(ctx, js_build_pages, "buildPages", 3));
     JS_SetPropertyStr(ctx, api, "readBinary", JS_NewCFunction(ctx, js_read_binary, "readBinary", 1));
+    JS_SetPropertyStr(ctx, api, "fileInfo", JS_NewCFunction(ctx, js_file_info, "fileInfo", 1));
+    JS_SetPropertyStr(ctx, api, "readRange", JS_NewCFunction(ctx, js_read_range, "readRange", 3));
     JS_SetModuleExport(ctx, m, "default", api);
     return 0;
 }

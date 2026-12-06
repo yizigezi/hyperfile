@@ -9,11 +9,21 @@
 
     <div class="center-content">
       <div v-if="loading" class="viewer-message">
-        <text>正在读取文件…</text>
+        <text>正在读取文件分块…</text>
       </div>
       <div v-else-if="error" class="viewer-message viewer-error">
         <text class="viewer-message-title">无法查看文件</text>
         <text class="viewer-message-body">{{ error }}</text>
+      </div>
+      <div v-else-if="largeFilePrompt" class="viewer-message large-file-prompt">
+        <text class="viewer-message-title">文件较大</text>
+        <text class="viewer-message-body">文件大小 {{ formatBytes(fileSize) }}。文本查看器将使用原生分块读取，每次最多读取 128 KB，不会一次载入整个文件。</text>
+        <div class="prompt-action" @click="startLargeFile(isLog ? 'latest' : 'first')">
+          <text>{{ isLog ? '查看最新日志' : '从文件开头查看' }}</text>
+        </div>
+        <div class="prompt-action prompt-action-secondary" @click="startLargeFile('latest')">
+          <text>从文件末尾查看</text>
+        </div>
       </div>
       <div v-else class="file-text-content">
         <div v-if="warning" class="preview-warning">
@@ -65,15 +75,24 @@
               :class="'source-token source-token-' + token.kind"
             >{{ token.displayText }}</text>
           </div>
-          <text v-if="sourceRowsTruncated" class="source-limit-note">内容较长，后续行未显示；请使用其他工具查看完整文件。</text>
+          <text v-if="sourceRowsTruncated" class="source-limit-note">当前分块内容较长，已限制渲染行数；可继续翻页查看后续内容。</text>
         </scroller>
       </div>
     </div>
 
     <div class="right-rail">
+      <div v-if="canGoPrevious" class="rail-button" @click="loadChunk('previous')">
+        <text class="viewer-mode-label">上一段</text>
+      </div>
+      <div v-if="canGoNext" class="rail-button" @click="loadChunk('next')">
+        <text class="viewer-mode-label">下一段</text>
+      </div>
+      <div v-if="isLog && !atLatest" class="rail-button" @click="loadChunk('latest')">
+        <text class="viewer-mode-label">最新</text>
+      </div>
       <div
-        v-if="!binary"
-        :class="mode === 'source' ? 'rail-button rail-button-accent' : 'rail-button'"
+        v-if="!binary && mode !== 'source'"
+        class="rail-button"
         @click="mode = 'source'"
       >
         <text class="viewer-mode-label">原文</text>
@@ -90,20 +109,21 @@
 </template>
 
 <script>
-import { fs } from '../../utils/FileSystem/FileSystem.js'
 import {
-  MAX_PREVIEW_BYTES,
   decodeUtf8,
   flattenTree,
   isLikelyBinary,
   languageForExtension,
-  limitPreviewBytes,
   makeHexPreview,
   makeSourceRows,
   normalizeFileBytes,
   parseJsonTree,
   parseXmlTree
 } from '../../utils/FileViewer.js'
+
+const CHUNK_SIZE = 128 * 1024
+const LARGE_FILE_LIMIT = 512 * 1024
+const STRUCTURED_FILE_LIMIT = 512 * 1024
 
 export default {
   name: 'file-text',
@@ -125,7 +145,14 @@ export default {
       expandedIds: [],
       sourceRows: [],
       sourceRowsTruncated: false,
-      loadGeneration: 0
+      loadGeneration: 0,
+      largeFilePrompt: false,
+      isLog: false,
+      chunkStart: 0,
+      chunkEnd: 0,
+      canGoPrevious: false,
+      canGoNext: false,
+      atLatest: true
     }
   },
   computed: {
@@ -149,18 +176,37 @@ export default {
     onUnload() {
       this.loadGeneration++
     },
+    async getNativeOps() {
+      const module = await import('hyperfile_local_ops')
+      const api = module && (module.default || module)
+      if (!api || typeof api.fileInfo !== 'function' || typeof api.readRange !== 'function') {
+        throw new Error('当前安装包的 local ops 未提供分块读取接口，请重新构建并安装新版 AMR')
+      }
+      return api
+    },
+    async readBytes(api, offset, length) {
+      const value = api.readRange(this.filePath, offset, length)
+      return normalizeFileBytes(value && typeof value.then === 'function' ? await value : value)
+    },
+    async readWholeSmallFile(api, size) {
+      const chunks = []
+      for (let offset = 0; offset < size; offset += CHUNK_SIZE) {
+        const bytes = await this.readBytes(api, offset, Math.min(CHUNK_SIZE, size - offset))
+        for (let i = 0; i < bytes.length; i++) chunks.push(bytes[i])
+      }
+      return decodeUtf8(chunks).replace(/^\uFEFF/, '')
+    },
     async loadTarget(options) {
       const target = options || (this.$page && this.$page.options) || {}
       if (!target.path) {
         this.error = '文件路径无效'
         return
       }
-      if (this.filePath === target.path && (this.loading || this.content || this.binary)) return
+      if (this.filePath === target.path && (this.loading || this.content || this.binary || this.largeFilePrompt)) return
       const generation = ++this.loadGeneration
       this.filePath = String(target.path)
       this.fileName = String(target.name || target.path)
       this.extension = String(target.extension || '').toUpperCase()
-      this.fileSize = Number(target.size) || 0
       this.loading = true
       this.error = ''
       this.warning = ''
@@ -173,56 +219,135 @@ export default {
       this.treeError = ''
       this.expandedIds = []
       this.mode = 'source'
+      this.largeFilePrompt = false
+      this.chunkStart = 0
+      this.chunkEnd = 0
+      this.canGoPrevious = false
+      this.canGoNext = false
+      this.atLatest = true
+      this.isLog = /\.log(?:\.\d+)?$/i.test(this.fileName) || /\.log(?:\.\d+)?$/i.test(this.filePath)
       try {
-        const content = await fs.readFile(this.filePath)
-        const bytes = normalizeFileBytes(content)
+        const api = await this.getNativeOps()
+        const info = api.fileInfo(this.filePath)
+        const metadata = info && typeof info.then === 'function' ? await info : info
         if (generation !== this.loadGeneration) return
-        const bounded = limitPreviewBytes(bytes)
-        this.fileSize = bytes.length
-        const wasTruncated = bounded.truncated
-        const previewBytes = bounded.bytes
-        this.binary = isLikelyBinary(previewBytes)
-        if (this.binary) {
-          this.hexLines = makeHexPreview(previewBytes)
-          this.warning = '检测到疑似二进制内容，以下为文件开头的十六进制预览。'
-          if (wasTruncated) this.warning += ' 文件超过 128 KB，仅读取开头部分。'
-        } else {
-          this.content = decodeUtf8(previewBytes).replace(/^\uFEFF/, '')
-          const lines = makeSourceRows(this.content, this.language)
-          this.sourceRows = lines.rows
-          this.sourceRowsTruncated = lines.truncated
-          if (this.sourceRowsTruncated) this.warning = '文本行数较多，已限制屏幕渲染数量。'
-          if (this.language === 'json' || this.extension === 'JSONC') {
-            try {
-              this.structuredTree = parseJsonTree(this.content)
-            } catch (e) {
-              this.treeError = 'JSON 解析失败，已保留原文查看。'
-            }
-          } else if (this.language === 'xml') {
-            try {
-              this.structuredTree = parseXmlTree(this.content)
-            } catch (e) {
-              this.treeError = 'XML 解析失败，已保留原文查看。'
-            }
-          }
-          if (this.structuredTree) {
-            this.mode = 'tree'
-            this.expandedIds = [this.structuredTree[0].id]
-          } else if (this.treeError) {
-            this.warning = this.treeError
-          }
-          if (wasTruncated) {
-            this.warning = (this.warning ? this.warning + ' ' : '')
-              + '文件超过 128 KB，仅显示前 128 KB，避免一次加载过大内容。'
-          }
+        this.fileSize = Math.max(0, Number(metadata && metadata.size) || 0)
+        if (this.fileSize > LARGE_FILE_LIMIT) {
+          this.largeFilePrompt = true
+          return
         }
+        await this.loadChunk(this.isLog ? 'latest' : 'first', api, generation)
       } catch (e) {
-        if (generation === this.loadGeneration) {
-          this.error = e && e.message ? e.message : String(e)
-        }
+        if (generation === this.loadGeneration) this.error = e && e.message ? e.message : String(e)
       } finally {
         if (generation === this.loadGeneration) this.loading = false
       }
+    },
+    async startLargeFile(direction) {
+      this.largeFilePrompt = false
+      await this.loadChunk(direction)
+    },
+    async loadChunk(direction, providedApi, providedGeneration) {
+      const generation = providedGeneration || ++this.loadGeneration
+      const api = providedApi || await this.getNativeOps()
+      this.loading = true
+      this.error = ''
+      this.warning = ''
+      this.binary = false
+      this.hexLines = []
+      this.sourceRows = []
+      this.sourceRowsTruncated = false
+      this.mode = 'source'
+      let offset = 0
+      let length = CHUNK_SIZE
+      let previousBoundary = null
+      if (direction === 'latest') {
+        offset = Math.max(0, this.fileSize - CHUNK_SIZE)
+      } else if (direction === 'next') {
+        offset = this.chunkEnd
+      } else if (direction === 'previous') {
+        offset = Math.max(0, this.chunkStart - CHUNK_SIZE)
+        previousBoundary = this.chunkStart
+      }
+      length = Math.min(CHUNK_SIZE, Math.max(0, this.fileSize - offset))
+      try {
+        let bytes = await this.readBytes(api, offset, length)
+        if (generation !== this.loadGeneration) return
+        let skip = 0
+        if (offset > 0) {
+          while (skip < bytes.length && bytes[skip] !== 10) skip++
+          if (skip < bytes.length) skip++
+        }
+        if (direction === 'previous' && previousBoundary !== null) {
+          const absoluteEnd = offset + bytes.length
+          if (absoluteEnd > previousBoundary) {
+            const allowed = previousBoundary - offset
+            let cut = Math.max(0, Math.min(bytes.length, allowed))
+            while (cut > 0 && bytes[cut - 1] !== 10) cut--
+            bytes = bytes.slice(0, cut)
+          }
+        }
+        bytes = bytes.slice(skip)
+        this.chunkStart = offset + skip
+        this.chunkEnd = offset + Math.min(length, (await this.readBytes(api, offset, 0)).length + length)
+        // The native API clamps at EOF; derive the true end from the metadata size.
+        this.chunkEnd = Math.min(this.fileSize, offset + length)
+        if (direction === 'previous' && previousBoundary !== null) {
+          this.chunkEnd = Math.min(this.chunkEnd, previousBoundary)
+        }
+        this.canGoPrevious = this.chunkStart > 0
+        this.canGoNext = this.chunkEnd < this.fileSize
+        this.atLatest = this.chunkEnd >= this.fileSize
+        this.binary = isLikelyBinary(bytes)
+        if (this.binary) {
+          this.hexLines = makeHexPreview(bytes)
+          this.warning = '检测到疑似二进制内容，当前分块以十六进制显示。'
+        } else {
+          const text = decodeUtf8(bytes).replace(this.chunkStart === 0 ? /^\uFEFF/ : /^$^/, '')
+          const lines = makeSourceRows(text, this.language)
+          this.sourceRows = lines.rows
+          this.sourceRowsTruncated = lines.truncated
+          if (this.fileSize > CHUNK_SIZE) {
+            this.warning = '分段 ' + (this.chunkStart + 1) + '–' + this.chunkEnd + ' / ' + this.fileSize + ' 字节'
+          }
+          if (lines.truncated) this.warning += (this.warning ? '；' : '') + '当前分块行数较多，已限制渲染数量'
+          if (this.fileSize <= STRUCTURED_FILE_LIMIT
+            && (this.language === 'json' || this.extension === 'JSONC' || this.language === 'xml')) {
+            try {
+              const wholeText = await this.readWholeSmallFile(api, this.fileSize)
+              if (generation !== this.loadGeneration) return
+              this.content = wholeText
+              if (this.language === 'json' || this.extension === 'JSONC') {
+                this.structuredTree = parseJsonTree(wholeText)
+              } else {
+                this.structuredTree = parseXmlTree(wholeText)
+              }
+              if (this.structuredTree) {
+                this.mode = 'tree'
+                this.expandedIds = [this.structuredTree[0].id]
+              }
+            } catch (e) {
+              this.treeError = '结构解析失败，已保留原文语法高亮查看。'
+              this.warning = (this.warning ? this.warning + '；' : '') + this.treeError
+            }
+          } else if (this.fileSize > STRUCTURED_FILE_LIMIT
+            && (this.language === 'json' || this.extension === 'JSONC' || this.language === 'xml')) {
+            this.treeError = '文件过大，结构视图暂不可用；原文语法高亮和分块浏览仍可使用。'
+            this.warning = (this.warning ? this.warning + '；' : '') + this.treeError
+          }
+        }
+        if (this.isLog && this.atLatest) this.warning = (this.warning ? this.warning + '；' : '') + '已定位到日志最新部分'
+      } catch (e) {
+        if (generation === this.loadGeneration) this.error = e && e.message ? e.message : String(e)
+      } finally {
+        if (generation === this.loadGeneration) this.loading = false
+      }
+    },
+    formatBytes(value) {
+      const size = Number(value) || 0
+      if (size < 1024) return size + ' B'
+      if (size < 1024 * 1024) return (size / 1024).toFixed(1) + ' KB'
+      return (size / (1024 * 1024)).toFixed(2) + ' MB'
     },
     toggleNode(id) {
       const index = this.expandedIds.indexOf(id)
@@ -268,4 +393,7 @@ export default {
 .viewer-error { color: @error; }
 .viewer-message-title { margin-bottom: 8px; color: @error; font-size: 18px; font-weight: bold; }
 .viewer-message-body { color: @on-surface-variant; font-size: 14px; }
+.large-file-prompt { padding: 12px; }
+.prompt-action { min-width: 150px; height: 34px; margin-top: 8px; padding: 0 14px; align-items: center; justify-content: center; border-radius: 8px; background-color: @primary-container; color: @on-primary-container; font-size: 14px; }
+.prompt-action-secondary { background-color: @surface-container-high; color: @on-surface; }
 </style>
