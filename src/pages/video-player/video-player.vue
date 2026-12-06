@@ -27,21 +27,21 @@
       <div class="rail-button" @click="seekBy(10000)">
         <text class="video-rail-label">+10s</text>
       </div>
-      <div class="video-settings-button" @click="openSettings">
+      <div class="video-settings-button" @click="toggleSettings">
         <text class="video-rail-label">设置</text>
       </div>
     </template>
 
     <template slot="dialog">
-      <div class="dialog-mask page-frame-dialog-mask" v-if="settingsVisible" @click="closeSettings">
-        <div class="dialog-card video-settings-card" @click.stop>
+      <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="toggleSettings">
+        <div class="reader-panel" @click.stop>
           <div class="reader-panel-header" :style="{flexDirection: 'row'}">
-            <text class="dialog-title">播放设置</text>
-            <div class="reader-panel-close" @click="closeSettings">
+            <text class="reader-panel-title">播放设置</text>
+            <div class="reader-panel-close" @click="toggleSettings">
               <image class="material-icon" src="/assets/icons/close.png" />
             </div>
           </div>
-          <text class="video-setting-label">画面比例</text>
+          <text class="reader-setting-label">画面比例</text>
           <div class="segment video-aspect-options">
             <div :class="aspectMode === 'stretch' ? 'segment-item-active' : 'segment-item'" @click="changeAspectMode('stretch')">
               <text :class="aspectMode === 'stretch' ? 'segment-text-active' : 'segment-text'">拉伸填满</text>
@@ -160,11 +160,8 @@ export default {
       this.pollTimer = setInterval(this.refreshStatus, 500)
       this.refreshStatus()
     },
-    openSettings() {
-      this.settingsVisible = true
-    },
-    closeSettings() {
-      this.settingsVisible = false
+    toggleSettings() {
+      this.settingsVisible = !this.settingsVisible
     },
     changeAspectMode(mode) {
       if (mode !== 'stretch' && mode !== 'contain') return

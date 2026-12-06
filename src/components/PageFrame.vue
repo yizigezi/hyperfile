@@ -47,8 +47,12 @@ export default {
 
 .page-frame-back {
   position: absolute;
-  left: 8px;
+  left: 0;
   top: 8px;
+  width: 68px;
+  height: 52px;
+  align-items: center;
+  justify-content: flex-start;
   z-index: 20;
 }
 
