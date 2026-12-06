@@ -602,21 +602,21 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     if (s->portrait) {
         if (s->scale_mode) {
             snprintf(vf, sizeof(vf),
-                     "transpose=1,scale=%d:%d,transpose=%d,format=rgb32",
+                     "transpose=1,scale=%d:%d,transpose=%d,hflip,vflip,format=rgb32",
                      s->out_h, s->out_w, s->transpose);
         } else {
             snprintf(vf, sizeof(vf),
                      "transpose=1,scale=%d:%d:force_original_aspect_ratio=decrease,"
-                     "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,transpose=%d,format=rgb32",
+                     "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,transpose=%d,hflip,vflip,format=rgb32",
                      s->out_h, s->out_w, s->out_h, s->out_w, s->transpose);
         }
     } else if (s->scale_mode) {
-        snprintf(vf, sizeof(vf), "scale=%d:%d,transpose=%d,format=rgb32",
+        snprintf(vf, sizeof(vf), "scale=%d:%d,transpose=%d,hflip,vflip,format=rgb32",
                  s->out_h, s->out_w, s->transpose);
     } else {
         snprintf(vf, sizeof(vf),
                  "scale=%d:%d:force_original_aspect_ratio=decrease,"
-                 "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,transpose=%d,format=rgb32",
+                 "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,transpose=%d,hflip,vflip,format=rgb32",
                  s->out_h, s->out_w, s->out_h, s->out_w, s->transpose);
     }
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(start_ms / 1000), (long)(start_ms % 1000));
