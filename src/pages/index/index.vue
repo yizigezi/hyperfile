@@ -333,29 +333,38 @@
     </div>
 
     <div class="page-body about-body" v-else-if="page === 'about'">
-      <div class="about-card">
-        <div class="about-left">
-          <div class="about-wordmark" :style="{flexDirection: 'row'}">
-            <text class="about-word-hyper">Hyper</text>
-            <text class="about-word-file">File</text>
-          </div>
-          <text class="about-version">版本 {{ appVersion }}</text>
+      <div class="about-left">
+        <div class="about-wordmark" :style="{flexDirection: 'row'}">
+          <text class="about-word-hyper">Hyper</text>
+          <text class="about-word-file">File</text>
         </div>
-        <div class="about-divider"></div>
-        <div class="about-right">
-          <div class="about-info-row" :style="{flexDirection: 'row'}">
-            <text class="about-info-label">构建</text>
-            <text class="about-info-value">{{ buildBranch }} · {{ buildCommit }} · {{ buildDate }}</text>
+        <text class="about-version">版本 {{ appVersion }}</text>
+      </div>
+      <div class="about-right-panel">
+        <scroller class="about-info-scroll" scroll-y="true" show-scrollbar="false">
+          <div class="about-info-content">
+            <div class="about-info-row" :style="{flexDirection: 'row'}">
+              <text class="about-info-label">提交</text>
+              <text class="about-info-value">{{ buildCommit }}</text>
+            </div>
+            <div class="about-info-row" :style="{flexDirection: 'row'}">
+              <text class="about-info-label">分支</text>
+              <text class="about-info-value">{{ buildBranch }}</text>
+            </div>
+            <div class="about-info-row" :style="{flexDirection: 'row'}">
+              <text class="about-info-label">构建时间</text>
+              <text class="about-info-value">{{ buildDate }}</text>
+            </div>
+            <div class="about-info-row" :style="{flexDirection: 'row'}">
+              <text class="about-info-label">仓库</text>
+              <text class="about-info-value">{{ repoUrl }}</text>
+            </div>
+            <div class="about-info-row" :style="{flexDirection: 'row'}">
+              <text class="about-info-label">许可</text>
+              <text class="about-info-value">{{ license }}</text>
+            </div>
           </div>
-          <div class="about-info-row" :style="{flexDirection: 'row'}">
-            <text class="about-info-label">仓库</text>
-            <text class="about-info-value">{{ repoUrl }}</text>
-          </div>
-          <div class="about-info-row" :style="{flexDirection: 'row'}">
-            <text class="about-info-label">许可</text>
-            <text class="about-info-value">{{ license }}</text>
-          </div>
-        </div>
+        </scroller>
       </div>
     </div>
 
