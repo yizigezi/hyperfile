@@ -1,0 +1,11 @@
+{
+  "pages": {
+    "index": "pages/index/index.vue",
+    "reader": "pages/reader/reader.vue",
+    "file-text": "pages/file-text/file-text.vue",
+    "image-viewer": "pages/image-viewer/image-viewer.vue",
+    "shelf": "pages/shelf/shelf.vue",
+    "shelf-settings": "pages/shelf-settings/shelf-settings.vue",
+    "video-player": "pages/video-player/video-player.vue"
+  }
+}
