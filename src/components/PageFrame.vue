@@ -94,7 +94,8 @@ export default {
 }
 
 .page-frame-left-items {
-  width: 68px;
+  width: 52px;
+  align-self: center;
   flex-direction: column;
   align-items: center;
   justify-content: center;
