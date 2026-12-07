@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const source = (await readFile(new URL('../src/utils/FalconTextInput.js', import.meta.url), 'utf8'))
-  .replace(/^import globalModule from 'global'\\s*;?\\s*$/m, 'const globalModule = {}')
+const rawSource = await readFile(new URL('../src/utils/FalconTextInput.js', import.meta.url), 'utf8')
+const source = rawSource.replace("import globalModule from 'global'", 'const globalModule = {}')
 const TextInput = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 
 test('normalizes the firmware callback object used by PenBili', () => {
