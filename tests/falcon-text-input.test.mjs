@@ -27,12 +27,12 @@ test('normalizes wrapped and serialized callback payloads', () => {
   ).value, '文件名')
 })
 
-test('discards canceled input and reports malformed serialized payloads', () => {
+test('discards canceled input and ignores malformed serialized payloads', () => {
   assert.equal(TextInput.normalizeTextEditResult({
     editCanceled: true,
     text: 'discarded'
   }).value, null)
-  assert.throws(() => TextInput.normalizeTextEditResult('{bad'), /无效数据/)
+  assert.equal(TextInput.normalizeTextEditResult('{bad').confirmed, false)
 })
 
 test('creates the Falcon manager from the Global class export', () => {

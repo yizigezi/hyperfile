@@ -1,12 +1,12 @@
 <template>
   <div class="reader-page page-frame">
     <div class="page-frame-back">
-      <slot name="back"></slot>
+      <div class="page-frame-back-content"><slot name="back"></slot></div>
     </div>
     <div class="page-frame-left">
       <scroller class="page-frame-left-scroll" scroll-y="true" show-scrollbar="false">
         <div class="page-frame-left-content">
-          <slot name="left"></slot>
+          <div class="page-frame-left-items"><slot name="left"></slot></div>
         </div>
       </scroller>
     </div>
@@ -62,6 +62,14 @@ export default {
   z-index: 20;
 }
 
+.page-frame-back-content {
+  width: 68px;
+  height: 52px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
 /* 左侧顶部 64px 为返回按钮安全区，插槽内容只占用其下方空间。 */
 .page-frame-left {
   width: 68px;
@@ -83,7 +91,13 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.page-frame-left-items {
+  width: 68px;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .page-frame-center {

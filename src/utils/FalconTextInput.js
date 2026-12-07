@@ -172,6 +172,7 @@ function handleFinished(session, args, source) {
     absorbResult(values[i], acc, session.uuid, 0)
   }
 
+  if (!session.uuid && acc.uuid) session.uuid = acc.uuid
   if (session.uuid && acc.uuid && acc.uuid !== session.uuid) {
     logInput('ignored callback from another session (' + source + ')')
     return
