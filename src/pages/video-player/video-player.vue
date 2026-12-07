@@ -1,5 +1,5 @@
 <template>
-  <PageFrame dialog-target="video-player">
+  <PageFrame>
     <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
@@ -27,8 +27,8 @@
       <div class="rail-button" @click="seekBy(10000)">
         <text class="video-rail-label">+10s</text>
       </div>
-      <div class="video-settings-button" @click="toggleSettings">
-        <text class="video-rail-label">设置</text>
+      <div class="rail-button" @click="toggleSettings">
+        <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
     </template>
 
@@ -166,17 +166,9 @@ export default {
         return
       }
       this.settingsVisible = true
-      $falcon.trigger('hyperfile:page-frame-dialog', {
-        target: 'video-player',
-        visible: true
-      })
     },
     closeSettings() {
       this.settingsVisible = false
-      $falcon.trigger('hyperfile:page-frame-dialog', {
-        target: 'video-player',
-        visible: false
-      })
     },
     changeAspectMode(mode) {
       if (mode !== 'stretch' && mode !== 'contain') return
@@ -291,17 +283,6 @@ export default {
   font-size: 13px;
   font-weight: bold;
   text-align: center;
-}
-
-.video-settings-button {
-  width: 52px;
-  height: 40px;
-  margin-top: 2px;
-  margin-bottom: 2px;
-  border-radius: 18px;
-  align-items: center;
-  justify-content: center;
-  background-color: @surface-container-high;
 }
 
 .video-settings-card {

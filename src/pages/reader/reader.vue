@@ -7,7 +7,7 @@
   几何沿 readex-nt：左轨 68 / 右轨 76 / 文本区 624×230（800×254 横屏）
 -->
 <template>
-  <PageFrame dialog-target="reader">
+  <PageFrame>
     <template slot="back">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
@@ -394,10 +394,6 @@ export default {
       }
       this.tocVisible = true
       this.settingsVisible = false
-      $falcon.trigger('hyperfile:page-frame-dialog', {
-        target: 'reader',
-        visible: true
-      })
     },
     toggleSettings() {
       if (this.settingsVisible) {
@@ -414,10 +410,6 @@ export default {
     closeDialog() {
       this.tocVisible = false
       this.settingsVisible = false
-      $falcon.trigger('hyperfile:page-frame-dialog', {
-        target: 'reader',
-        visible: false
-      })
     },
     changeFontSize(delta) {
       const size = this.settings.fontSize + delta

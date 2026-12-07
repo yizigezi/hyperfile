@@ -20,7 +20,7 @@
         </div>
       </scroller>
     </div>
-    <div class="page-frame-dialog-host" v-if="dialogVisible">
+    <div class="page-frame-dialog-host">
       <slot name="dialog"></slot>
     </div>
   </div>
@@ -28,29 +28,7 @@
 
 <script>
 export default {
-  name: 'PageFrame',
-  props: {
-    dialogTarget: {
-      type: String,
-      default: 'default'
-    }
-  },
-  data() {
-    return {
-      dialogVisible: false
-    }
-  },
-  created() {
-    this.onPageFrameDialog = (event) => {
-      const data = event && event.data ? event.data : {}
-      if (data.target !== this.dialogTarget) return
-      this.dialogVisible = !!data.visible
-    }
-    $falcon.on('hyperfile:page-frame-dialog', this.onPageFrameDialog)
-  },
-  beforeDestroy() {
-    $falcon.off('hyperfile:page-frame-dialog', this.onPageFrameDialog)
-  }
+  name: 'PageFrame'
 }
 </script>
 
@@ -105,6 +83,7 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  flex-direction: column;
 }
 
 .page-frame-center {

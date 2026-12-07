@@ -3,33 +3,35 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 const source = (await readFile(new URL('../src/utils/FalconTextInput.js', import.meta.url), 'utf8'))
-  .replace(/^import globalModule from 'global'\s*;?\s*$/m, 'const globalModule = {}')
+  .replace(/^import globalModule from 'global'\\s*;?\\s*$/m, 'const globalModule = {}')
 const TextInput = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 
-test('normalizes confirmed text and discards cancelled input', () => {
+test('normalizes the firmware callback object used by PenBili', () => {
   assert.deepEqual(TextInput.normalizeTextEditResult({
-    uuid: 'session-1',
-    editConfirmed: true,
-    value: '文件名'
-  }), {
-    uuid: 'session-1',
-    confirmed: true,
-    value: '文件名'
-  })
-  assert.deepEqual(TextInput.normalizeTextEditResult({
-    editConfirmed: false,
-    text: 'discarded'
+    text: '中文输入',
+    cursorIndex: 4,
+    editConfirmed: true
   }), {
     uuid: '',
-    confirmed: false,
-    value: null
+    confirmed: true,
+    value: '中文输入'
   })
 })
 
-test('normalizes serialized Falcon input results and reports malformed payloads', () => {
+test('normalizes wrapped and serialized callback payloads', () => {
+  assert.equal(TextInput.normalizeTextEditResult({
+    data: JSON.stringify({ editConfirmed: true, text: '书名' })
+  }).value, '书名')
   assert.equal(TextInput.normalizeTextEditResult(
-    JSON.stringify({ editConfirmed: true, text: '书名' })
-  ).value, '书名')
+    JSON.stringify({ uuid: 'session-1', editConfirmed: true, value: '文件名' })
+  ).value, '文件名')
+})
+
+test('discards canceled input and reports malformed serialized payloads', () => {
+  assert.equal(TextInput.normalizeTextEditResult({
+    editCanceled: true,
+    text: 'discarded'
+  }).value, null)
   assert.throws(() => TextInput.normalizeTextEditResult('{bad'), /无效数据/)
 })
 
