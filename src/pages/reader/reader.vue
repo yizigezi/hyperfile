@@ -402,10 +402,6 @@ export default {
       }
       this.settingsVisible = true
       this.tocVisible = false
-      $falcon.trigger('hyperfile:page-frame-dialog', {
-        target: 'reader',
-        visible: true
-      })
     },
     closeDialog() {
       this.tocVisible = false
