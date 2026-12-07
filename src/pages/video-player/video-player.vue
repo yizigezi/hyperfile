@@ -1,26 +1,24 @@
 <template>
-  <PageFrame>
-    <template slot="back">
+  <div class="video-player-page video-layout">
+    <div class="video-layout-back"><div class="video-layout-back-content">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
-    </template>
-    <template slot="left">
+    </div></div>
+    <div class="video-layout-left"><scroller class="video-layout-left-scroll" scroll-y="true" show-scrollbar="false"><div class="video-layout-left-content"><div class="video-layout-left-items">
       <div class="rail-button rail-button-accent" @click="togglePlayback">
         <text class="video-rail-label">{{ playing ? '暂停' : '播放' }}</text>
       </div>
       <text class="rail-progress">{{ fileName || '视频' }}</text>
       <text class="rail-progress">{{ timeText }}</text>
-    </template>
-
-    <template slot="center">
+    </div></div></scroller></div>
+    <div class="video-layout-center">
     <div class="center-content video-center">
       <text v-if="!started && !error" class="video-message">正在初始化播放器…</text>
       <text v-else-if="error" class="video-message">{{ error }}</text>
     </div>
-    </template>
-
-    <template slot="right">
+    </div>
+    <div class="video-layout-right"><scroller class="video-layout-right-scroll" scroll-y="true" show-scrollbar="false"><div class="video-layout-right-content">
       <div class="rail-button" @click="seekBy(-10000)">
         <text class="video-rail-label">-10s</text>
       </div>
@@ -30,9 +28,8 @@
       <div class="rail-button" @click="toggleSettings">
         <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
-    </template>
-
-    <template slot="dialog">
+    </div></scroller></div>
+    <div class="video-layout-dialog-host">
       <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="closeSettings">
         <div class="reader-panel" @click.stop>
           <div class="reader-panel-header" :style="{flexDirection: 'row'}">
@@ -53,12 +50,11 @@
           <text class="dialog-description">保持原比例时，画面可能出现黑边；拉伸填满会铺满播放区域。</text>
         </div>
       </div>
-    </template>
-  </PageFrame>
+    </div>
+  </div>
 </template>
 
 <script>
-import PageFrame from '../../components/PageFrame.vue'
 
 // X5 的逻辑 UI 为 800×254，但 /dev/fb0 是 254×800 竖向坐标。
 // 中间逻辑区域 (68,12,656,230) 映射到 framebuffer (12,76,230,656)。
@@ -67,7 +63,6 @@ const VIDEO_FB_RECT = { transpose: 1, x: 12, y: 76, width: 230, height: 656 }
 
 export default {
   name: 'video-player',
-  components: { PageFrame },
   data() {
     return {
       filePath: '',
@@ -262,6 +257,20 @@ export default {
 </script>
 
 <style lang="less">
+
+.video-layout { width:100%; height:100%; position:relative; flex-direction:row; }
+.video-layout-back { position:absolute; left:0; top:8px; width:68px; height:52px; align-items:center; justify-content:center; z-index:20; }
+.video-layout-back-content { width:68px; height:52px; flex-direction:row; align-items:center; justify-content:center; }
+.video-layout-left { width:68px; height:100%; flex-shrink:0; flex-direction:column; padding-top:64px; }
+.video-layout-left-scroll { width:68px; height:0; flex:1; }
+.video-layout-left-content { width:68px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
+.video-layout-left-items { width:52px; align-self:center; flex-direction:column; align-items:center; justify-content:center; }
+.video-layout-center { width:0; min-width:0; height:100%; flex:1; flex-direction:column; }
+.video-layout-right { width:76px; height:100%; flex-shrink:0; flex-direction:column; }
+.video-layout-right-scroll { width:76px; height:0; flex:1; }
+.video-layout-right-content { width:76px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
+.video-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
+
 @import '../../styles/material.less';
 
 .video-center {

@@ -7,27 +7,25 @@
   几何沿 readex-nt：左轨 68 / 右轨 76 / 文本区 624×230（800×254 横屏）
 -->
 <template>
-  <PageFrame>
-    <template slot="back">
+  <div class="reader-page reader-layout">
+    <div class="reader-layout-back"><div class="reader-layout-back-content">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
-    </template>
-    <template slot="left">
+    </div></div>
+    <div class="reader-layout-left"><scroller class="reader-layout-left-scroll" scroll-y="true" show-scrollbar="false"><div class="reader-layout-left-content"><div class="reader-layout-left-items">
       <div class="rail-button rail-button-accent" v-if="mode === 'paged' && chapters.length > 0" @click="toggleToc">
         <image class="material-icon" src="/assets/icons/description.png" />
       </div>
       <text class="rail-progress" v-if="mode === 'paged'">{{ progressLabel }}</text>
-    </template>
-
-    <template slot="center">
+    </div></div></scroller></div>
+    <div class="reader-layout-center">
       <text v-if="mode === 'paged'" class="reader-page-text" :style="textStyle">{{ pageText }}</text>
       <scroller v-else class="reader-scroll-area" scroll-y="true" show-scrollbar="false">
         <text class="reader-scroll-text" :style="textStyle">{{ rawText }}</text>
       </scroller>
-    </template>
-
-    <template slot="right">
+    </div>
+    <div class="reader-layout-right"><scroller class="reader-layout-right-scroll" scroll-y="true" show-scrollbar="false"><div class="reader-layout-right-content">
       <div class="rail-button" v-if="mode === 'paged'" @click="previousPage">
         <image class="material-icon" src="/assets/icons/chevron_left.png" />
       </div>
@@ -37,9 +35,8 @@
       <div class="rail-button" v-if="!book" @click="toggleSettings">
         <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
-    </template>
-
-    <template slot="dialog">
+    </div></scroller></div>
+    <div class="reader-layout-dialog-host">
     <!-- 目录（小说章节自动生成） -->
     <div class="reader-panel-mask page-frame-dialog-mask" v-if="tocVisible" @click="closeDialog">
       <div class="toc-panel" @click.stop>
@@ -103,12 +100,11 @@
           </div>
         </div>
       </div>
-    </template>
-  </PageFrame>
+    </div>
+  </div>
 </template>
 
 <script>
-import PageFrame from '../../components/PageFrame.vue'
 import { fs } from '../../utils/FileSystem/FileSystem.js'
 import { buildPages, buildPagesNative, chapterIndexOf } from '../../utils/JsPagination.js'
 import { parseBookFile } from '../../utils/BookFormats.js'
@@ -171,7 +167,6 @@ const HISTORY_LIMIT = 50
 
 export default {
   name: 'reader',
-  components: { PageFrame },
   data() {
     return {
       filePath: '',
@@ -481,5 +476,19 @@ export default {
 </script>
 
 <style lang="less">
+
+.reader-layout { width:100%; height:100%; position:relative; flex-direction:row; }
+.reader-layout-back { position:absolute; left:0; top:8px; width:68px; height:52px; align-items:center; justify-content:center; z-index:20; }
+.reader-layout-back-content { width:68px; height:52px; flex-direction:row; align-items:center; justify-content:center; }
+.reader-layout-left { width:68px; height:100%; flex-shrink:0; flex-direction:column; padding-top:64px; }
+.reader-layout-left-scroll { width:68px; height:0; flex:1; }
+.reader-layout-left-content { width:68px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
+.reader-layout-left-items { width:52px; align-self:center; flex-direction:column; align-items:center; justify-content:center; }
+.reader-layout-center { width:0; min-width:0; height:100%; flex:1; flex-direction:column; }
+.reader-layout-right { width:76px; height:100%; flex-shrink:0; flex-direction:column; }
+.reader-layout-right-scroll { width:76px; height:0; flex:1; }
+.reader-layout-right-content { width:76px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
+.reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
+
 @import '../../styles/material.less';
 </style>
