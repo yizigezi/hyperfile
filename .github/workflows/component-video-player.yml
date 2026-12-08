@@ -135,10 +135,11 @@ jobs:
           component.latestBetaTag = 'video-player-v0.1.0-beta.' + process.env.GITHUB_RUN_NUMBER
           component.latestBetaCommit = process.env.GITHUB_SHA
           component.updatedAt = new Date().toISOString()
-          fs.writeFileSync('components/registry.json', JSON.stringify(registry, null, 2) + '\\n')
+          fs.writeFileSync('components/registry.json', JSON.stringify(registry, null, 2) + '\n')
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add components/registry.json
-          git commit -m "chore: update component registry [skip ci]" || exit 0
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: update component registry [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
