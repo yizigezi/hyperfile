@@ -13,7 +13,7 @@
       </div>
       <div class="component-source">
         <text class="component-source-label">下载加速前缀</text>
-        <input class="component-source-input" value="{{ proxyPrefix }}" placeholder="例如 https://ghproxy.net/" @change="onProxyChange" />
+        <div class="component-source-input" @click="editProxy"><text class="component-source-value">{{ proxyPrefix || '点击设置 ghproxy 前缀' }}</text></div>
         <div class="component-save" @click="saveProxy"><text>保存</text></div>
       </div>
     </div>
@@ -49,6 +49,7 @@
 
 <script>
 import { fs } from '../../utils/FileSystem/FileSystem.js'
+import { beginTextEdit } from '../../utils/FalconTextInput.js'
 
 const APP_ID = '8026111800000010'
 const COMPONENT_ID = 'hyperfile.video-player'
@@ -71,11 +72,11 @@ export default {
       installingId: null
     }
   },
-  onLoad() {
-    this.loadSettings()
-    this.refresh()
-  },
   methods: {
+    onLoad() {
+      this.loadSettings()
+      this.refresh()
+    },
     async getNative() {
       const module = await import('hyperfile_local_ops')
       return module.default || module
@@ -89,8 +90,15 @@ export default {
         this.proxyPrefix = ''
       }
     },
-    onProxyChange(value) {
-      this.proxyPrefix = String(value || '')
+    async editProxy() {
+      try {
+        await beginTextEdit({ text: this.proxyPrefix, placeholder: 'https://ghproxy.net/', maxlength: 256, autofocus: true, multiLinesEditVisible: false, enterButtonText: '完成' }, (value, error) => {
+          if (error) this.error = '输入代理地址失败：' + error.message
+          else if (typeof value === 'string') this.proxyPrefix = value.trim()
+        })
+      } catch (e) {
+        this.error = '无法打开输入法：' + (e && e.message ? e.message : e)
+      }
     },
     async saveProxy() {
       try {
@@ -157,7 +165,7 @@ export default {
     assetUrl(url) {
       const prefix = String(this.proxyPrefix || '').trim()
       if (!prefix) return url
-      return prefix.replace(/\\/+$/, '') + '/' + String(url).replace(/^https?:\\/\\//, '')
+      return prefix.replace(/\/+$/, '') + '/' + String(url).replace(/^https?:\/\//, '')
     },
     async installRelease(release) {
       if (!release || this.installingId) return
@@ -250,7 +258,8 @@ export default {
 .component-channel-hint { margin-left:12px; color:@on-surface-variant; font-size:11px; }
 .component-source { margin-top:8px; flex-direction:row; align-items:center; }
 .component-source-label { width:112px; color:@on-surface-variant; font-size:12px; }
-.component-source-input { flex:1; height:36px; padding-left:10px; padding-right:10px; background-color:@surface; border-radius:8px; color:@on-surface; font-size:12px; }
+.component-source-input { flex:1; height:36px; padding-left:10px; padding-right:10px; background-color:@surface; border-radius:8px; justify-content:center; }
+.component-source-value { color:@on-surface; font-size:12px; }
 .component-save { width:56px; height:34px; margin-left:8px; align-items:center; justify-content:center; border-radius:17px; background-color:@primary; }
 .component-save text { color:@on-primary; font-size:12px; }
 .component-list { flex:1; width:100%; padding:12px 16px; }
