@@ -47,7 +47,7 @@
           </div>
         </div>
         <scroller class="toc-scroll" scroll-x="true" show-scrollbar="false">
-          <div class="toc-columns">
+          <div class="toc-columns" :style="{ width: (chapterColumns.length * 260) + 'px' }">
             <div class="toc-column" v-for="(column, columnIndex) in chapterColumns" :key="columnIndex">
               <div class="toc-row" v-for="chapter in column" :key="chapter.index" @click="jumpToChapter(chapter.index)">
                 <text :class="chapter.index === currentChapter ? 'toc-label toc-label-active' : 'toc-label'">{{ chapter.title }}</text>
