@@ -138,7 +138,7 @@ export default {
       if (this.started || this.player) return
       const target = options || (this.$page && this.$page.options) || {}
       if (!target.path) {
-        this.error = '没有收到视频文件路径'
+        this.error = '请从 HyperFile 文件列表中打开视频'
         return
       }
       this.filePath = String(target.path)
