@@ -31,8 +31,11 @@
             <text class="component-description">{{ release.name || 'X5 ARMv7HF 独立视频播放器' }}</text>
             <text class="component-date">{{ formatDate(release.published_at) }}</text>
           </div>
-          <div class="component-install" :class="installingId === release.id ? 'component-install-disabled' : ''" @click="installRelease(release)">
-            <text class="component-install-label">{{ installingId === release.id ? '处理中…' : '下载并安装' }}</text>
+          <div class="component-actions">
+            <div v-if="installed" class="component-launch" @click="startInstalled"><text class="component-launch-label">启动</text></div>
+            <div class="component-install" :class="installingId === release.id ? 'component-install-disabled' : ''" @click="installRelease(release)">
+              <text class="component-install-label">{{ installingId === release.id ? '处理中…' : (installed ? '更新组件' : '下载并安装') }}</text>
+            </div>
           </div>
         </div>
       </div>
@@ -139,7 +142,7 @@ export default {
       this.loading = true
       this.error = ''
       try {
-        await this.fetchFile(RELEASES_API, RELEASES_FILE)
+        await this.fetchFile(this.assetUrl(RELEASES_API), RELEASES_FILE)
         const raw = await fs.readFile(RELEASES_FILE)
         const all = JSON.parse(String(raw || '[]'))
         this.releases = all.filter(item =>
@@ -216,6 +219,16 @@ export default {
         this.installingId = null
       }
     },
+    async startInstalled() {
+      try {
+        const native = await this.getNative()
+        const task = await native.startApp(APP_ID)
+        await this.waitTask(native, task.taskId, 60000)
+        this.showStatus('播放器已启动')
+      } catch (e) {
+        this.error = '启动组件失败：' + (e && e.message ? e.message : e)
+      }
+    },
     async waitTask(native, taskId, timeoutMs) {
       const deadline = Date.now() + timeoutMs
       while (Date.now() < deadline) {
@@ -270,7 +283,7 @@ export default {
 .component-version { margin-top:4px; color:@primary; font-size:12px; }
 .component-description { margin-top:4px; color:@on-surface-variant; font-size:12px; }
 .component-date { margin-top:5px; color:@outline; font-size:10px; }
-.component-install { width:104px; height:38px; margin-left:12px; border-radius:19px; background-color:@primary; align-items:center; justify-content:center; }
+.component-actions { flex-direction:row; align-items:center; margin-left:12px; }\n.component-launch { width:58px; height:38px; margin-right:8px; border-radius:19px; background-color:@secondary-container; align-items:center; justify-content:center; }\n.component-launch-label { color:@on-secondary-container; font-size:12px; }\n.component-install { width:104px; height:38px; margin-left:12px; border-radius:19px; background-color:@primary; align-items:center; justify-content:center; }
 .component-install-disabled { opacity:0.5; }
 .component-install-label { color:@on-primary; font-size:12px; font-weight:bold; }
 .component-empty { padding:24px; color:@on-surface-variant; font-size:13px; }
