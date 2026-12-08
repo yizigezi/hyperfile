@@ -1,0 +1,5 @@
+{
+  "pages": {
+    "video-player": "pages/video-player/video-player.vue"
+  }
+}
