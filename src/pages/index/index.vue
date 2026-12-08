@@ -87,6 +87,10 @@
                 <image class="file-open-icon" src="/assets/icons/video.png" />
                 <text class="file-open-label">视频播放器</text>
               </div>
+              <div v-if="!selectedEntry.isDirectory && videoExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('standalone-video')">
+                <image class="file-open-icon" src="/assets/icons/apps.png" />
+                <text class="file-open-label">独立播放器（测试）</text>
+              </div>
               <div v-if="!selectedEntry.isDirectory && selectedEntry.extension === 'AMR'" class="file-open-row" @click="selectOpenWith('amr')">
                 <image class="file-open-icon" src="/assets/icons/package.png" />
                 <text class="file-open-label">安装 AMR 应用</text>
@@ -1249,6 +1253,12 @@ export default {
         })
       } else if (type === 'video') {
         $falcon.navTo('video-player', {
+          path: entry.path,
+          name: entry.name
+        })
+      } else if (type === 'standalone-video') {
+        // 独立播放器作为单独 MiniApp 安装；通过 Falcon 页面参数传递本地文件路径。
+        $falcon.navTo('falcon://8026111800000010/video-player', {
           path: entry.path,
           name: entry.name
         })
