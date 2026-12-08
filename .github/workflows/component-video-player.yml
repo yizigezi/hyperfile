@@ -112,6 +112,7 @@ jobs:
           tag_name: video-player-v0.1.0-beta.${{ github.run_number }}
           name: Video Player v0.1.0-beta.${{ github.run_number }}
           prerelease: true
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
             components/video-player/HyperVideoPlayer.amr
