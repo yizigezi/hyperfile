@@ -168,7 +168,7 @@ export default {
     assetUrl(url) {
       const prefix = String(this.proxyPrefix || '').trim()
       if (!prefix) return url
-      return prefix.replace(/\/+$/, '') + '/' + String(url).replace(/^https?:\/\//, '')
+      return prefix.replace(/\/+$/, '') + '/' + String(url)
     },
     async installRelease(release) {
       if (!release || this.installingId) return
