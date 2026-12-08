@@ -56,10 +56,10 @@ import { beginTextEdit } from '../../utils/FalconTextInput.js'
 
 const APP_ID = '8026111800000010'
 const COMPONENT_ID = 'hyperfile.video-player'
-const RELEASES_API = 'https://api.github.com/repos/yizigezi/hyperfile/releases?per_page=100'
+const REGISTRY_URL = 'https://raw.githubusercontent.com/yizigezi/hyperfile/feature/component-ecosystem/components/registry.json'
 const DATA_DIR = '/userdisk/HyperFile_Data/components'
 const SETTINGS_FILE = DATA_DIR + '/settings.json'
-const RELEASES_FILE = DATA_DIR + '/releases.json'
+const REGISTRY_FILE = DATA_DIR + '/registry.json'
 const TASK_SCRIPT = DATA_DIR + '/component-manager-task.sh'
 
 export default {
@@ -148,19 +148,24 @@ export default {
       this.loading = true
       this.error = ''
       try {
-        await this.fetchFile(RELEASES_API, RELEASES_FILE)
-        const raw = await fs.readFile(RELEASES_FILE)
-        const all = JSON.parse(String(raw || '[]'))
-        this.releases = all.filter(item =>
-          item && item.prerelease === true &&
-          typeof item.tag_name === 'string' &&
-          item.tag_name.indexOf('video-player-v') === 0 &&
-          Array.isArray(item.assets) &&
-          item.assets.some(asset => asset.name === 'HyperVideoPlayer.amr') &&
-          item.assets.some(asset => asset.name === 'release-manifest.json') &&
-          item.assets.some(asset => asset.name === 'SHA256SUMS')
-        )
-        this.releases.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+        await this.fetchFile(REGISTRY_URL, REGISTRY_FILE)
+        const raw = await fs.readFile(REGISTRY_FILE)
+        const registry = JSON.parse(String(raw || '{}'))
+        const component = Array.isArray(registry.components)
+          ? registry.components.find(item => item.id === COMPONENT_ID)
+          : null
+        const tag = component && component.latestBetaTag
+        this.releases = tag ? [{
+          id: tag,
+          tag_name: tag,
+          name: '测试版 · ' + tag,
+          prerelease: true,
+          published_at: component.updatedAt || '',
+          assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
+            name,
+            browser_download_url: 'https://github.com/yizigezi/hyperfile/releases/download/' + encodeURIComponent(tag) + '/' + name
+          }))
+        }] : []
         const native = await this.getNative()
         const apps = await native.listApps()
         this.installed = Array.isArray(apps) && apps.some(app => String(app.appid || app.appId || '') === APP_ID)
