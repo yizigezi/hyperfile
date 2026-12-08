@@ -657,7 +657,8 @@ export default {
         { name: 'Wi-Fi 共享', icon: '/assets/icons/wifi.png', action: 'share' },
         { name: 'Readex 书架', icon: '/assets/icons/menu_book.png', action: 'shelf' },
         { name: 'HyperMail', icon: '/assets/icons/apps.png', action: 'hypermail', appid: HYPERMAIL_APP_ID },
-        { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' }
+        { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' },
+        { name: '组件管理', icon: '/assets/icons/package.png', action: 'component-manager' }
       ],
       installedApps: [],
       selectedManagedApp: null,
@@ -906,6 +907,7 @@ export default {
       if (app.action === 'share') this.switchPage('share')
       else if (app.action === 'shelf') this.OpenShelf()
       else if (app.action === 'app-manager') this.switchPage('app-manager')
+      else if (app.action === 'component-manager') $falcon.navTo('component-manager', {})
       else if (app.action === 'hypermail') $falcon.navTo('falcon://' + app.appid + '/index', {})
     },
     openManagedAppDirectory(app) {
