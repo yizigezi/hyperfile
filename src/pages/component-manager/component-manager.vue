@@ -32,7 +32,7 @@
             <text class="component-date">{{ formatDate(release.published_at) }}</text>
           </div>
           <div class="component-actions">
-            <div v-if="installed" class="component-launch" @click="startInstalled"><text class="component-launch-label">启动</text></div>
+            <text v-if="installed" class="component-installed">已安装</text>
             <div class="component-install" :class="installingId === release.id ? 'component-install-disabled' : ''" @click="installRelease(release)">
               <text class="component-install-label">{{ installingId === release.id ? '处理中…' : (installed ? '更新组件' : '下载并安装') }}</text>
             </div>
@@ -233,16 +233,6 @@ export default {
         this.error = '安装失败：' + (e && e.message ? e.message : e)
       } finally {
         this.installingId = null
-      }
-    },
-    async startInstalled() {
-      try {
-        const native = await this.getNative()
-        const task = await native.startApp(APP_ID)
-        await this.waitTask(native, task.taskId, 60000)
-        this.showStatus('播放器已启动')
-      } catch (e) {
-        this.error = '启动组件失败：' + (e && e.message ? e.message : e)
       }
     },
     async waitTask(native, taskId, timeoutMs) {
