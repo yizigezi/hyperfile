@@ -1,0 +1,1656 @@
+// Material 3 Expressive 视觉语言 —— 完全沿用 readex-nt 的组件词汇与形状语言，
+// 在其基准上整体放大约 1.2 倍（X5 横屏 800 × 254）。
+// 形状：大圆角卡片（24px）/ 圆形图标钮 / 胶囊按钮；色彩：tonal 分层。
+// 注意：Falcon/Weex 只支持单类选择器，设备相关规则不要写复合选择器。
+@import 'md-color.less';
+
+.app-page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  background-color: @surface;
+  position: relative;
+}
+
+/* ---------- 通用形状控件（readex-nt 同款，放大 1.2×） ---------- */
+
+.icon-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-high;
+}
+
+.icon-btn-accent {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary-container;
+}
+
+.material-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.gap-left {
+  margin-left: 10px;
+}
+
+.pill-btn {
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary;
+}
+
+.pill-btn-ghost {
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-high;
+}
+
+.pill-text {
+  color: @on-primary;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.pill-text-ghost {
+  color: @on-surface;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+/* 分段按钮（M3 segmented buttons） */
+.segment {
+  height: 44px;
+  border-radius: 22px;
+  flex-direction: row;
+  align-items: center;
+  background-color: @surface-container;
+  padding: 3px;
+}
+
+.segment-item {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 19px;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+}
+
+.segment-item-active {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 19px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary-container;
+  margin-right: 4px;
+}
+
+.segment-text {
+  color: @on-surface-variant;
+  font-size: 16px;
+}
+
+.segment-text-active {
+  color: @on-primary-container;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* ---------- 顶栏：标题 + 分段 + 路径 + 图标钮（readex-nt 结构） ---------- */
+
+.app-topbar {
+  width: 100%;
+  height: 58px;
+  padding: 6px 16px;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.app-title {
+  color: @on-surface;
+  font-size: 22px;
+  font-weight: bold;
+  margin-right: 16px;
+}
+
+.nav-segment {
+  height: 44px;
+  border-radius: 22px;
+  flex-direction: row;
+  align-items: center;
+  background-color: @surface-container;
+  padding: 3px;
+}
+
+.nav-item {
+  height: 38px;
+  min-width: 96px;
+  padding: 0 16px;
+  margin-right: 4px;
+  border-radius: 19px;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-item-active {
+  height: 38px;
+  min-width: 96px;
+  padding: 0 16px;
+  margin-right: 4px;
+  border-radius: 19px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary-container;
+}
+
+.nav-label {
+  color: @on-surface-variant;
+  font-size: 16px;
+}
+
+.nav-label-active {
+  color: @on-primary-container;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.path-label {
+  color: @on-surface-variant;
+  font-size: 14px;
+  margin-left: 12px;
+  flex: 1;
+  max-width: 360px;
+  text-overflow: ellipsis;
+  max-height: 20px;
+}
+
+.entry-count {
+  color: @on-surface-variant;
+  font-size: 13px;
+  margin-left: 10px;
+}
+
+.top-spacer {
+  flex: 1;
+}
+
+/* ---------- 页面主体 ---------- */
+
+.page-body {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.local-page,
+.share-page,
+.settings-body {
+  min-height: 0;
+  flex-direction: column;
+}
+
+.local-status {
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-text {
+  color: @on-surface-variant;
+  font-size: 18px;
+  text-align: center;
+}
+
+.error-text {
+  color: @error;
+  font-size: 15px;
+  text-align: center;
+}
+
+/* ---------- 横向卡片书架（readex-nt file-card，放大 1.2×） ---------- */
+
+.local-shelf,
+.share-shelf,
+.settings-shelf {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+  padding: 0 16px;
+  flex-direction: row;
+}
+
+.local-browser {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  flex-direction: row;
+}
+
+.local-shelf {
+  width: 0;
+  flex: 1;
+}
+
+.local-file-card {
+  width: 184px;
+  height: 176px;
+  flex-shrink: 0;
+  margin-right: 12px;
+  padding: 12px;
+  border-radius: 24px;
+  background-color: @surface-container;
+  flex-direction: column;
+}
+
+.local-file-card-selected {
+  background-color: @primary-container;
+}
+
+.local-card-cover {
+  width: 100%;
+  height: 64px;
+  border-radius: 16px;
+  background-color: @primary-container;
+  align-items: center;
+  justify-content: center;
+}
+
+.local-card-folder {
+  width: 100%;
+  height: 64px;
+  border-radius: 16px;
+  background-color: @secondary-container;
+  align-items: center;
+  justify-content: center;
+}
+
+.local-card-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.local-card-open {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.local-card-name-viewport {
+  width: 100%;
+  height: 24px;
+  margin-top: 9px;
+  overflow: hidden;
+}
+
+.local-card-name {
+  color: @on-surface;
+  font-size: 16px;
+  font-weight: bold;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.local-card-name-marquee {
+  width: 300px;
+  white-space: nowrap;
+  animation-name: shelf-title-marquee;
+  animation-duration: 8s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes shelf-title-marquee {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(-45%); }
+}
+
+.local-card-meta {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.local-footer-hint {
+  display: none;
+}
+
+/* ---------- 文件共享 ---------- */
+
+.share-shelf {
+  margin-top: 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.share-feature-card,
+.share-directory-card,
+.share-info-card {
+  height: 180px;
+  flex-shrink: 0;
+  margin-right: 12px;
+  padding: 12px 14px;
+  border-radius: 24px;
+  background-color: @surface-container;
+  flex-direction: column;
+}
+
+.share-feature-card {
+  width: 322px;
+  align-items: center;
+}
+
+.share-directory-card {
+  width: 258px;
+}
+
+.share-info-card {
+  width: 196px;
+}
+
+.section-heading {
+  color: @on-surface;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.section-subtitle {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.share-qr-panel {
+  width: 100%;
+  height: 116px;
+  min-height: 116px;
+  margin-top: 6px;
+  border-radius: 16px;
+  background-color: @surface-container-low;
+  align-items: center;
+  justify-content: center;
+}
+
+.share-address {
+  color: @on-surface;
+  font-size: 13px;
+  margin-top: 4px;
+  text-align: center;
+  max-width: 290px;
+  text-overflow: ellipsis;
+}
+
+.share-muted {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.primary-action {
+  height: 48px;
+  min-width: 170px;
+  padding: 0 24px;
+  margin-top: 8px;
+  border-radius: 24px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary;
+}
+
+.action-stop {
+  height: 48px;
+  min-width: 170px;
+  padding: 0 24px;
+  margin-top: 8px;
+  border-radius: 24px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-highest;
+}
+
+.primary-action-label {
+  color: @on-primary;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.primary-action-label-stop {
+  color: @on-surface;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.share-footnote {
+  color: @on-surface-variant;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.share-directory-path {
+  color: @on-surface-variant;
+  font-size: 11px;
+  margin-top: 5px;
+  max-height: 16px;
+  text-overflow: ellipsis;
+}
+
+.share-file-summary {
+  flex-direction: row;
+  align-items: baseline;
+  margin-top: 5px;
+}
+
+.share-file-count {
+  color: @primary;
+  font-size: 26px;
+  font-weight: bold;
+}
+
+.share-file-count-label {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-left: 5px;
+}
+
+.shared-files {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin-top: 4px;
+}
+
+.shared-file-row {
+  width: 100%;
+  padding: 6px 9px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background-color: @surface-container-low;
+  flex-direction: row;
+  align-items: center;
+}
+
+.shared-file-icon {
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.shared-file-name {
+  color: @on-surface;
+  font-size: 14px;
+  flex: 1;
+  text-overflow: ellipsis;
+  max-height: 20px;
+}
+
+.shared-empty {
+  padding: 18px 0;
+  align-items: center;
+}
+
+.side-footnote {
+  color: @on-surface-variant;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.share-info-label {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.share-info-value {
+  color: @on-surface;
+  font-size: 15px;
+  font-weight: bold;
+  margin-top: 3px;
+}
+
+/* ---------- 设置 ---------- */
+
+.settings-shelf {
+  margin-top: 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.settings-card {
+  height: 180px;
+  flex-shrink: 0;
+  margin: 0 12px 0 0;
+  padding: 14px;
+  border-radius: 24px;
+  background-color: @surface-container;
+  flex-direction: column;
+}
+
+.settings-card-wide {
+  width: 310px;
+}
+
+.settings-card-actions {
+  width: 260px;
+}
+
+.settings-card-about {
+  width: 250px;
+}
+
+.setting-line {
+  min-height: 42px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setting-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-name {
+  color: @on-surface;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.setting-description {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.setting-value {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-left: 10px;
+}
+
+.setting-divider {
+  height: 1px;
+  background-color: @outline-variant;
+}
+
+.setting-path-value {
+  color: @primary;
+  font-size: 12px;
+  max-height: 18px;
+  text-overflow: ellipsis;
+  margin: 2px 0 6px;
+}
+
+.setting-action-card {
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  background-color: @surface-container-high;
+  flex-direction: column;
+}
+
+.setting-chevron {
+  color: @primary;
+  font-size: 13px;
+  font-weight: bold;
+  align-self: flex-end;
+  margin-top: 4px;
+}
+
+.settings-about-title {
+  color: @on-surface;
+  font-size: 20px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+.settings-version {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+.settings-note {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 8px;
+  line-height: 18px;
+}
+
+/* ---------- Toast ---------- */
+
+.toast {
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 10px;
+  padding: 9px 16px;
+  border-radius: 16px;
+  align-items: center;
+  background-color: @surface-container-highest;
+}
+
+.toast-text {
+  color: @on-surface;
+  font-size: 14px;
+}
+
+/* ---------- 对话框（readex-nt rename-dialog 语言，放大 1.2×） ---------- */
+
+.dialog-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 30;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.45);
+}
+
+.dialog-card {
+  width: 460px;
+  padding: 22px;
+  border-radius: 28px;
+  background-color: @surface-container-high;
+  flex-direction: column;
+}
+
+.dialog-title {
+  color: @on-surface;
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.dialog-description {
+  color: @on-surface-variant;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.dialog-path {
+  color: @primary;
+  font-size: 14px;
+  margin-top: 10px;
+  max-height: 20px;
+  text-overflow: ellipsis;
+}
+
+.dialog-actions {
+  width: 100%;
+  margin-top: 16px;
+  flex-direction: row;
+  justify-content: flex-end;
+}
+
+.dialog-button {
+  height: 46px;
+  min-width: 92px;
+  padding: 0 20px;
+  margin-left: 10px;
+  border-radius: 23px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-highest;
+}
+
+.dialog-button-primary {
+  height: 46px;
+  min-width: 92px;
+  padding: 0 20px;
+  margin-left: 10px;
+  border-radius: 23px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary;
+}
+
+.dialog-button-label {
+  color: @on-surface;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.dialog-button-primary-label {
+  color: @on-primary;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* 文件选中后的侧边详情和操作 */
+.file-detail-panel {
+  width: 246px;
+  height: 100%;
+  flex-shrink: 0;
+  margin-left: 8px;
+  padding: 10px;
+  border-radius: 20px;
+  background-color: @surface-container;
+  flex-direction: column;
+}
+
+.file-detail-heading {
+  width: 100%;
+  height: 40px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.file-detail-name {
+  color: @on-surface;
+  font-size: 15px;
+  font-weight: bold;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+
+.file-detail-kind {
+  color: @on-surface-variant;
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+.file-detail-tabs {
+  width: 100%;
+  height: 40px;
+  flex-direction: row;
+}
+
+.file-detail-tab {
+  flex: 1;
+  height: 36px;
+  margin-right: 4px;
+  border-radius: 18px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-highest;
+}
+
+.file-detail-tab-primary {
+  background-color: @primary;
+}
+
+.file-detail-tab-active {
+  background-color: @primary;
+}
+
+.file-detail-tab-label {
+  color: @on-surface;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.file-detail-tab-primary-label {
+  color: @on-primary;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.file-detail-tab-active-label {
+  color: @on-primary;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.file-detail-scroll {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.file-open-list {
+  width: 100%;
+  padding-top: 4px;
+  flex-direction: column;
+}
+
+.file-open-row {
+  width: 100%;
+  height: 46px;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 10px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background-color: @surface-container-highest;
+}
+
+.file-open-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-right: 10px;
+  object-fit: contain;
+}
+
+.file-open-label {
+  color: @on-surface;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.file-properties {
+  width: 100%;
+  padding: 4px;
+  flex-direction: column;
+}
+
+.file-property-label {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.file-property-value {
+  color: @on-surface;
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.file-operation-list {
+  width: 100%;
+  padding-top: 4px;
+  flex-direction: column;
+}
+
+.file-operation-row {
+  width: 100%;
+  height: 42px;
+  flex-direction: row;
+}
+
+.file-operation-button {
+  flex: 1;
+  height: 36px;
+  margin-right: 5px;
+  border-radius: 18px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-highest;
+}
+
+.file-operation-button-danger {
+  background-color: #3b2020;
+}
+
+.file-operation-label {
+  color: @on-surface;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.file-operation-danger-label {
+  color: @error;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.file-detail-hint {
+  color: @on-surface-variant;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+/* 文件夹移动选择器 */
+.move-picker-card {
+  width: 420px;
+  height: 218px;
+}
+
+.move-picker-toolbar {
+  width: 100%;
+  flex-direction: row;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.move-picker-scroll {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+}
+
+.move-folder-row {
+  width: 100%;
+  height: 40px;
+  flex-direction: row;
+  align-items: center;
+  border-bottom-width: 1px;
+  border-bottom-color: @outline-variant;
+}
+
+.move-folder-icon {
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+}
+
+.move-folder-name {
+  color: @on-surface;
+  font-size: 14px;
+  flex: 1;
+  margin-left: 8px;
+}
+
+.move-folder-chevron {
+  color: @primary;
+  font-size: 13px;
+  margin-right: 6px;
+}
+
+/* 诊断与脚本输出 */
+.diagnostics-card {
+  height: 248px;
+}
+
+.diagnostics-scroll {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+}
+
+.diagnostic-row {
+  padding: 6px 2px;
+  border-bottom-width: 1px;
+  border-bottom-color: @outline-variant;
+}
+
+.diagnostic-label {
+  color: @primary;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.diagnostic-value {
+  color: @on-surface;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.script-output {
+  color: @on-surface;
+  font-size: 13px;
+  line-height: 19px;
+  white-space: pre-wrap;
+}
+
+/* ---------- 卡片内纵向滚动（内容超出卡片高度时可滑） ---------- */
+
+.card-scroll {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------- 文本阅读器（readex-nt 移植，800×254 几何） ----------
+   左轨 68 / 右轨 76 / 文本区 624×230，与 JsPagination 的分页参数一致 */
+
+.reader-page {
+  width: 100%;
+  height: 100%;
+  flex-direction: row;
+  background-color: @surface;
+  position: relative;
+}
+
+.left-rail {
+  width: 68px;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 8px 0;
+}
+
+.right-rail {
+  width: 76px;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 0;
+}
+
+.rail-button {
+  width: 52px;
+  height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-top: 5px;
+  margin-bottom: 5px;
+  border-radius: 18px;
+  background-color: @surface-container;
+}
+
+.rail-button-accent {
+  width: 52px;
+  height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-top: 5px;
+  margin-bottom: 5px;
+  border-radius: 18px;
+  background-color: @primary-container;
+}
+
+.back-button {
+  margin-top: 0;
+}
+
+.rail-progress {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 8px;
+  text-align: center;
+  line-height: 17px;
+}
+
+.center-content {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 16px;
+  background-color: @surface;
+}
+
+.reader-page-text {
+  width: 624px;
+  height: 230px;
+  color: @on-surface;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow: hidden;
+}
+
+.reader-scroll-area {
+  width: 624px;
+  height: 230px;
+}
+
+.reader-scroll-text {
+  width: 624px;
+  color: @on-surface;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 阅读器浮层面板（设置 / 目录） */
+
+.reader-panel-mask {
+  position: absolute;
+  left: 68px;
+  right: 76px;
+  top: 0;
+  bottom: 0;
+  justify-content: flex-end;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.3);
+}
+
+.reader-panel {
+  width: 360px;
+  padding: 18px;
+  margin-right: 12px;
+  margin-bottom: 10px;
+  border-radius: 28px;
+  background-color: @surface-container-high;
+  flex-direction: column;
+}
+
+.reader-panel-header {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.reader-panel-title {
+  color: @on-surface;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.reader-panel-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 19px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-highest;
+}
+
+.reader-setting-row {
+  width: 100%;
+  height: 62px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reader-setting-label {
+  color: @on-surface;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.reader-stepper {
+  flex-direction: row;
+  align-items: center;
+}
+
+.reader-stepper-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary-container;
+}
+
+.reader-stepper-value {
+  width: 82px;
+  color: @on-surface;
+  font-size: 17px;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* 目录面板 */
+
+.toc-panel {
+  width: 560px;
+  padding: 14px;
+  margin-right: 12px;
+  margin-bottom: 10px;
+  border-radius: 24px;
+  background-color: @surface-container-high;
+  flex-direction: column;
+}
+
+.toc-scroll {
+  width: 100%;
+  height: 126px;
+  flex-shrink: 0;
+}
+
+.toc-columns {
+  flex-direction: row;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.toc-column {
+  width: 252px;
+  flex-shrink: 0;
+  margin-right: 8px;
+  flex-direction: column;
+}
+
+.toc-row {
+  width: 100%;
+  height: 48px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  background-color: @surface-container;
+}
+
+.toc-label {
+  color: @on-surface;
+  font-size: 15px;
+  flex: 1;
+  text-overflow: ellipsis;
+  max-height: 21px;
+}
+
+.toc-label-active {
+  color: @primary;
+  font-weight: bold;
+}
+
+.toc-page {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-left: 8px;
+}
+
+/* ---------- 书架与文件操作补充 ---------- */
+
+.text-input {
+  width: 100%;
+  height: 46px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background-color: @surface-container;
+  justify-content: center;
+}
+
+.text-input-value {
+  font-size: 15px;
+  text-overflow: ellipsis;
+  color: @on-surface;
+}
+
+.text-input-placeholder {
+  font-size: 15px;
+  text-overflow: ellipsis;
+  color: @on-surface-variant;
+}
+
+
+
+/* 书架独立设置页 */
+.shelf-settings-shelf {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+  padding: 0 16px;
+  flex-direction: row;
+}
+
+.shelf-setting-card {
+  width: 256px;
+  height: 176px;
+  flex-shrink: 0;
+  margin-right: 12px;
+  padding: 12px;
+  border-radius: 24px;
+  background-color: @surface-container;
+  flex-direction: column;
+}
+
+.shelf-book-info-card {
+  width: 240px;
+}
+
+.shelf-setting-row {
+  width: 100%;
+  height: 48px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shelf-stepper-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+}
+
+.shelf-stepper-value {
+  width: 54px;
+  font-size: 15px;
+}
+
+.shelf-setting-save {
+  height: 34px;
+  margin-top: 2px;
+  padding: 0 12px;
+  border-radius: 17px;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary;
+}
+
+.shelf-setting-save-label {
+  color: @on-primary;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.shelf-book-info {
+  color: @on-surface-variant;
+  font-size: 13px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.shelf-rename-input {
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.shelf-loading-mask {
+  z-index: 50;
+}
+
+.pagination-loading-mask {
+  z-index: 60;
+}
+
+.pagination-loading-card {
+  width: 360px;
+  align-items: center;
+}
+
+.shelf-loading-card {
+  width: 360px;
+  align-items: center;
+}
+
+/* 书架选中后的详情面板 */
+.shelf-content {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  flex-direction: row;
+}
+
+.shelf-book-list {
+  width: 0;
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+  padding: 0 16px;
+  flex-direction: row;
+}
+
+.shelf-detail-panel {
+  width: 246px;
+  height: 100%;
+  flex-shrink: 0;
+  margin-left: 8px;
+  padding: 12px;
+  border-radius: 20px;
+  background-color: @surface-container;
+  flex-direction: column;
+}
+
+.shelf-detail-scroll {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.shelf-detail-title {
+  width: 100%;
+  color: @on-surface;
+  font-size: 16px;
+  font-weight: bold;
+  text-overflow: ellipsis;
+}
+
+.shelf-detail-meta {
+  color: @on-surface-variant;
+  font-size: 12px;
+  margin-top: 7px;
+}
+
+.shelf-detail-path {
+  color: @on-surface-variant;
+  font-size: 11px;
+  margin-top: 7px;
+  max-height: 32px;
+  text-overflow: ellipsis;
+}
+
+.shelf-detail-actions {
+  width: 100%;
+  margin-top: 8px;
+  flex-shrink: 0;
+  flex-direction: column;
+}
+
+.shelf-detail-button {
+  width: 100%;
+  height: 38px;
+  margin-top: 6px;
+  border-radius: 19px;
+  align-items: center;
+  justify-content: center;
+  background-color: @surface-container-highest;
+}
+
+.shelf-detail-button-primary {
+  height: 42px;
+  background-color: @primary;
+}
+
+.shelf-detail-secondary-actions {
+  width: 100%;
+  flex-direction: row;
+}
+
+.shelf-detail-button-secondary {
+  width: 0;
+  flex: 1;
+  height: 38px;
+}
+
+.shelf-detail-button-danger {
+  background-color: #3b2020;
+}
+
+.shelf-detail-button-label {
+  color: @on-surface;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.shelf-detail-button-primary-label {
+  color: @on-primary;
+}
+
+.shelf-detail-button-danger-label {
+  color: @error;
+}
+
+/* ---------- 关于页（HyperOS 风格） ---------- */
+
+.about-body {
+  padding: 12px 16px;
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.about-left {
+  width: 270px;
+  flex-shrink: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 18px;
+}
+
+.about-wordmark {
+  align-items: baseline;
+  flex-direction: row;
+}
+
+.about-word-hyper,
+.about-word-file {
+  font-family: "MiSans", "Mi Sans", sans-serif;
+  font-size: 40px;
+  font-weight: bold;
+  letter-spacing: 0;
+}
+
+.about-word-hyper {
+  color: @on-surface;
+}
+
+.about-word-file {
+  color: #2655ff;
+}
+
+.about-version {
+  margin-top: 10px;
+  font-size: 16px;
+  color: @on-surface-variant;
+}
+
+.about-right-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border-radius: 20px;
+  background-color: @surface-container;
+  padding: 10px 16px;
+}
+
+.about-info-scroll {
+  width: 100%;
+  height: 0;
+  flex: 1;
+  min-height: 0;
+}
+
+.about-info-content {
+  width: 100%;
+  flex-direction: column;
+  padding: 2px 0;
+}
+
+.about-info-row {
+  width: 100%;
+  min-height: 34px;
+  margin-bottom: 4px;
+  align-items: center;
+  flex-direction: row;
+}
+
+.about-info-row:last-child {
+  margin-bottom: 0;
+}
+
+.about-info-label {
+  width: 76px;
+  flex-shrink: 0;
+  font-size: 14px;
+  color: @on-surface-variant;
+}
+
+.about-info-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: @on-surface;
+}
+
+/* ---------- 应用页 ---------- */
+
+.apps-body {
+  padding: 12px 16px;
+  flex-direction: column;
+}
+
+.app-manager-body {
+  padding: 0 16px;
+}
+
+.apps-shelf {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  flex-direction: row;
+  padding-bottom: 4px;
+}
+
+.app-card {
+  width: 168px;
+  height: 168px;
+  flex-shrink: 0;
+  margin-right: 12px;
+  padding: 16px;
+  border-radius: 24px;
+  background-color: @surface-container;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.app-card-icon-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background-color: @surface-container-highest;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-card-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.app-card-name {
+  margin-top: 14px;
+  font-size: 17px;
+  font-weight: bold;
+  color: @on-surface;
+}
+
+/* ---------- 设置页 · 关于入口卡片 ---------- */
+
+.about-entry {
+  height: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 6px;
+}
+
+.about-entry-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.about-entry-text {
+  flex: 1;
+  margin-left: 14px;
+  flex-direction: column;
+}
+
+.about-entry-title {
+  font-size: 17px;
+  font-weight: bold;
+  color: @on-surface;
+}
+
+.about-entry-version {
+  margin-top: 6px;
+  font-size: 14px;
+  color: @on-surface-variant;
+}
