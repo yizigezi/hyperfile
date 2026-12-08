@@ -76,9 +76,9 @@ export default {
     }
   },
   methods: {
-    onLoad() {
-      this.loadSettings()
-      this.refresh()
+    async onLoad() {
+      await this.loadSettings()
+      await this.refresh()
     },
     async getNative() {
       const module = await import('hyperfile_local_ops')
