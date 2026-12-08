@@ -31,13 +31,14 @@
     </div></scroller></div>
     <div class="video-layout-dialog-host">
       <div class="reader-panel-mask page-frame-dialog-mask" v-if="settingsVisible" @click="closeSettings">
-        <div class="reader-panel" @click.stop>
+        <div class="reader-panel video-settings-panel" @click.stop>
           <div class="reader-panel-header" :style="{flexDirection: 'row'}">
             <text class="reader-panel-title">播放设置</text>
             <div class="reader-panel-close" @click="closeSettings">
               <image class="material-icon" src="/assets/icons/close.png" />
             </div>
           </div>
+          <scroller class="video-settings-scroll" scroll-y="true" show-scrollbar="false">
           <text class="reader-setting-label">画面比例</text>
           <div class="segment video-aspect-options">
             <div :class="aspectMode === 'stretch' ? 'segment-item-active' : 'segment-item'" @click="changeAspectMode('stretch')">
@@ -67,6 +68,7 @@
             </div>
           </div>
           <text class="dialog-description">关闭音频后会重新启动播放器，可用于判断卡顿是否与音频输出链路有关。</text>
+          </scroller>
         </div>
       </div>
     </div>
@@ -330,6 +332,16 @@ export default {
 
 .video-settings-card {
   width: 420px;
+}
+
+.video-settings-panel {
+  width: 420px;
+}
+
+.video-settings-scroll {
+  width: 100%;
+  height: 116px;
+  flex-shrink: 0;
 }
 
 .video-setting-label {
