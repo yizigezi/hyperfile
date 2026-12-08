@@ -34,3 +34,5 @@ The player page accepts `path` and optional `name` in its page options. The host
 This component is independently packaged, but the host-side component manager and remote download/install flow are not yet wired. The component's current page is copied from the host player so the existing host page remains available during migration.
 
 Beta release tags are pinned to the exact workflow build commit (`github.sha`) so the source snapshot matches the uploaded AMR.
+
+The registry index is refreshed automatically after each successful beta release.
