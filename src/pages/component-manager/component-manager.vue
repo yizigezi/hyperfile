@@ -136,11 +136,11 @@ export default {
     async fetchFile(url, outputPath) {
       const proxied = this.assetUrl(url)
       const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputPath) + ' '
-      let script = '#!/bin/sh\\nset -eu\\n'
+      let script = '#!/bin/sh\nset -eu\n'
       if (proxied !== url) {
-        script += 'if ! ' + command + this.shellQuote(proxied) + '; then\\n  ' + command + this.shellQuote(url) + '\\nfi\\n'
+        script += 'if ! ' + command + this.shellQuote(proxied) + '; then\n  ' + command + this.shellQuote(url) + '\nfi\n'
       } else {
-        script += command + this.shellQuote(url) + '\\n'
+        script += command + this.shellQuote(url) + '\n'
       }
       await this.runScript(script, 120000)
     },
@@ -201,9 +201,9 @@ export default {
           const primary = this.assetUrl(urls[i])
           const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
           if (primary !== urls[i]) {
-            script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(urls[i]) + '\\nfi\\n'
+            script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
           } else {
-            script += command + this.shellQuote(urls[i]) + '\\n'
+            script += command + this.shellQuote(urls[i]) + '\n'
           }
         }
         script += 'cd ' + this.shellQuote(DATA_DIR) + '\nsha256sum -c SHA256SUMS\n'
