@@ -32,7 +32,7 @@ nm -D "$OUT" | grep -q ' T custom_init_jsapis' || {
   exit 1
 }
 max="$(readelf -V "$OUT" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 || true)"
-if [ -n "$max" ] && [ "$(printf '%s\\n%s\\n' 2.23 "${max#GLIBC_}" | sort -V | tail -1)" != "2.23" ]; then
+if [ -n "$max" ] && [ "$(printf '%s\n%s\n' 2.23 "${max#GLIBC_}" | sort -V | tail -1)" != "2.23" ]; then
   echo "GLIBC requirement exceeds 2.23: $max" >&2
   exit 1
 fi
