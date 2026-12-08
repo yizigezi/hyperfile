@@ -19,7 +19,9 @@
       "channels": [
         "beta"
       ],
-      "releaseTagPrefix": "video-player-v"
+      "releaseTagPrefix": "video-player-v",
+      "latestBetaTag": "video-player-v0.1.0-beta.3",
+      "latestBetaCommit": "0f114d301c608e0d6b94294c42e6ac626d769201"
     }
   ]
 }
