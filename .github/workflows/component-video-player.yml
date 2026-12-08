@@ -1,0 +1,119 @@
+name: Build Video Player Component
+
+on:
+  push:
+    branches:
+      - feature/component-ecosystem
+    paths:
+      - "components/video-player/**"
+  pull_request:
+    branches:
+      - feature/component-ecosystem
+    paths:
+      - "components/video-player/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: video-player-component-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build X5 ARMv7HF MiniApp
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+
+      - name: Install Falcon CLI
+        run: npm install --global aiot-vue-cli@1.0.32
+
+      - name: Install component dependencies
+        working-directory: components/video-player
+        run: npm install --no-package-lock --no-audit --no-fund
+
+      - name: Install Zig
+        run: python3 -m pip install ziglang==0.17.1
+
+      - name: Build native JSAPI
+        working-directory: components/video-player
+        run: npm run build:native
+
+      - name: Check component
+        working-directory: components/video-player
+        run: npm run check
+
+      - name: Build standalone AMR
+        working-directory: components/video-player
+        run: npm run build:prod
+
+      - name: Prepare immutable beta release assets
+        if: github.event_name != 'pull_request'
+        working-directory: components/video-player
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find . -maxdepth 1 -type f -name '*.amr' -printf '%f\\n')
+          if [ "${#packages[@]}" -ne 1 ]; then
+            echo "Expected exactly one AMR, found ${#packages[@]}" >&2
+            printf '%s\\n' "${packages[@]}"
+            exit 1
+          fi
+          mv "${packages[0]}" HyperVideoPlayer.amr
+          sha256sum HyperVideoPlayer.amr > SHA256SUMS
+          node - <<'NODE'
+          const fs = require('fs')
+          const component = require('./component.json')
+          const pkg = require('./package.json')
+          const manifest = {
+            ...component,
+            version: pkg.version + '-beta.' + process.env.GITHUB_RUN_NUMBER,
+            channel: 'beta',
+            build: {
+              commit: process.env.GITHUB_SHA,
+              runId: process.env.GITHUB_RUN_ID,
+              builtAt: new Date().toISOString()
+            },
+            package: {
+              type: 'amr',
+              asset: 'HyperVideoPlayer.amr',
+              sha256File: 'SHA256SUMS'
+            }
+          }
+          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\\n')
+          NODE
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SHA: ${{ github.sha }}
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hypervideo-player-amr
+          path: |
+            components/video-player/HyperVideoPlayer.amr
+            components/video-player/release-manifest.json
+            components/video-player/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub beta release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: video-player-v0.1.0-beta.${{ github.run_number }}
+          name: Video Player v0.1.0-beta.${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            components/video-player/HyperVideoPlayer.amr
+            components/video-player/release-manifest.json
+            components/video-player/SHA256SUMS
