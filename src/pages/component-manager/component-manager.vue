@@ -134,15 +134,21 @@ export default {
       throw new Error('任务超时')
     },
     async fetchFile(url, outputPath) {
-      const script = '#!/bin/sh\nset -eu\ncurl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output '
-        + this.shellQuote(outputPath) + ' ' + this.shellQuote(url) + '\n'
+      const proxied = this.assetUrl(url)
+      const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputPath) + ' '
+      let script = '#!/bin/sh\\nset -eu\\n'
+      if (proxied !== url) {
+        script += 'if ! ' + command + this.shellQuote(proxied) + '; then\\n  ' + command + this.shellQuote(url) + '\\nfi\\n'
+      } else {
+        script += command + this.shellQuote(url) + '\\n'
+      }
       await this.runScript(script, 120000)
     },
     async refresh() {
       this.loading = true
       this.error = ''
       try {
-        await this.fetchFile(this.assetUrl(RELEASES_API), RELEASES_FILE)
+        await this.fetchFile(RELEASES_API, RELEASES_FILE)
         const raw = await fs.readFile(RELEASES_FILE)
         const all = JSON.parse(String(raw || '[]'))
         this.releases = all.filter(item =>
@@ -192,8 +198,13 @@ export default {
         const outputs = [manifestPath, amrPath, sumsPath]
         let script = '#!/bin/sh\nset -eu\n'
         for (let i = 0; i < urls.length; i++) {
-          script += 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output '
-            + this.shellQuote(outputs[i]) + ' ' + this.shellQuote(this.assetUrl(urls[i])) + '\n'
+          const primary = this.assetUrl(urls[i])
+          const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
+          if (primary !== urls[i]) {
+            script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(urls[i]) + '\\nfi\\n'
+          } else {
+            script += command + this.shellQuote(urls[i]) + '\\n'
+          }
         }
         script += 'cd ' + this.shellQuote(DATA_DIR) + '\nsha256sum -c SHA256SUMS\n'
         await this.runScript(script, 300000)
