@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08",
+  "repository": "yizigezi/hyperfile",
+  "releasesApi": "https://api.github.com/repos/yizigezi/hyperfile/releases?per_page=100",
+  "components": [
+    {
+      "id": "hyperfile.video-player",
+      "name": "Video Player",
+      "description": "X5 本地视频播放器（Falcon MiniApp）",
+      "appId": "8026111800000010",
+      "directory": "components/video-player",
+      "platforms": [
+        "youdao-x5"
+      ],
+      "architectures": [
+        "armv7hf"
+      ],
+      "channels": [
+        "beta"
+      ],
+      "releaseTagPrefix": "video-player-v"
+    }
+  ]
+}
