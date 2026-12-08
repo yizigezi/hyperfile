@@ -1,0 +1,30 @@
+{
+  "id": "hyperfile.video-player",
+  "name": "Video Player",
+  "version": "0.1.0",
+  "description": "HyperFile 独立视频播放器 MiniApp",
+  "appId": "8026111800000010",
+  "platform": [
+    "youdao-x5"
+  ],
+  "architecture": [
+    "armv7hf"
+  ],
+  "runtime": "falcon-quickjs",
+  "channel": "beta",
+  "entry": "video-player",
+  "package": {
+    "type": "amr",
+    "asset": "HyperVideoPlayer.amr",
+    "sha256File": "SHA256SUMS"
+  },
+  "permissions": [
+    "framebuffer",
+    "audio",
+    "local-file-read"
+  ],
+  "compatibility": {
+    "glibc": "2.23",
+    "kernel": "4.19"
+  }
+}
