@@ -51,7 +51,8 @@
               <text class="toc-nav-label">下一组</text>
             </div>
             <div class="reader-panel-close" @click="closeDialog">
-            <image class="material-icon" src="/assets/icons/close.png" />
+              <image class="material-icon" src="/assets/icons/close.png" />
+            </div>
           </div>
         </div>
         <div class="toc-scroll" @touchstart="onTocTouchStart" @touchend="onTocTouchEnd">
