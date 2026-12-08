@@ -142,4 +142,5 @@ jobs:
           git add components/registry.json
           git diff --cached --quiet && exit 0
           git commit -m "chore: update component registry [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
