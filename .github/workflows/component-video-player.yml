@@ -60,10 +60,10 @@ jobs:
         working-directory: components/video-player
         run: |
           set -euo pipefail
-          mapfile -t packages < <(find . -maxdepth 1 -type f -name '*.amr' -printf '%f\\n')
+          mapfile -t packages < <(find . -maxdepth 1 -type f -name '*.amr' -printf '%f\n')
           if [ "${#packages[@]}" -ne 1 ]; then
             echo "Expected exactly one AMR, found ${#packages[@]}" >&2
-            printf '%s\\n' "${packages[@]}"
+            printf '%s\n' "${packages[@]}"
             exit 1
           fi
           mv "${packages[0]}" HyperVideoPlayer.amr
@@ -87,7 +87,7 @@ jobs:
               sha256File: 'SHA256SUMS'
             }
           }
-          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\\n')
+          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
           NODE
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
