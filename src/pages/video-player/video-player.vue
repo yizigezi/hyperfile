@@ -48,6 +48,25 @@
             </div>
           </div>
           <text class="dialog-description">保持原比例时，画面可能出现黑边；拉伸填满会铺满播放区域。</text>
+          <div class="setting-divider"></div>
+          <text class="reader-setting-label">输出帧率</text>
+          <div class="segment video-aspect-options">
+            <div v-for="fps in [12, 18, 24]" :key="fps" :class="outputFps === fps ? 'segment-item-active' : 'segment-item'" @click="changeOutputFps(fps)">
+              <text :class="outputFps === fps ? 'segment-text-active' : 'segment-text'">{{ fps }} FPS</text>
+            </div>
+          </div>
+          <text class="dialog-description">降低输出帧率会减少缩放、传输和显示次数，但不会减少源视频的全部解码工作。</text>
+          <div class="setting-divider"></div>
+          <text class="reader-setting-label">音频输出</text>
+          <div class="segment video-aspect-options">
+            <div :class="audioEnabled ? 'segment-item-active' : 'segment-item'" @click="changeAudioEnabled(true)">
+              <text :class="audioEnabled ? 'segment-text-active' : 'segment-text'">开启</text>
+            </div>
+            <div :class="!audioEnabled ? 'segment-item-active' : 'segment-item'" @click="changeAudioEnabled(false)">
+              <text :class="!audioEnabled ? 'segment-text-active' : 'segment-text'">关闭（排查卡顿）</text>
+            </div>
+          </div>
+          <text class="dialog-description">关闭音频后会重新启动播放器，可用于判断卡顿是否与音频输出链路有关。</text>
         </div>
       </div>
     </div>
@@ -77,6 +96,8 @@ export default {
       pollTimer: null,
       closing: false,
       aspectMode: 'contain',
+      outputFps: 24,
+      audioEnabled: true,
       settingsVisible: false
     }
   },
@@ -139,7 +160,7 @@ export default {
       // 15th native argument selects stretch (1) or preserve-aspect (0).
       const rect = VIDEO_FB_RECT
       const result = this.player.open(
-        this.filePath, startMs || 0, this.durationMs || 0, 24, 1,
+        this.filePath, startMs || 0, this.durationMs || 0, this.outputFps, this.audioEnabled ? 1 : 0,
         rect.transpose, rect.x, rect.y, rect.width, rect.height,
         null, null, null, null, this.aspectMode === 'stretch' ? 1 : 0
       )
@@ -167,11 +188,23 @@ export default {
     },
     changeAspectMode(mode) {
       if (mode !== 'stretch' && mode !== 'contain') return
-      if (this.aspectMode === mode) {
-        this.closeSettings()
-        return
-      }
+      if (this.aspectMode === mode) return
       this.aspectMode = mode
+      this.applyPlaybackSettings()
+    },
+    changeOutputFps(fps) {
+      const value = Number(fps)
+      if ([12, 18, 24].indexOf(value) < 0 || this.outputFps === value) return
+      this.outputFps = value
+      this.applyPlaybackSettings()
+    },
+    changeAudioEnabled(enabled) {
+      const value = !!enabled
+      if (this.audioEnabled === value) return
+      this.audioEnabled = value
+      this.applyPlaybackSettings()
+    },
+    applyPlaybackSettings() {
       this.closeSettings()
       if (!this.player || !this.started) return
       const resumePlayback = this.playing
@@ -179,6 +212,7 @@ export default {
       try {
         this.player.stop()
         this.started = false
+        this.error = ''
         this.openPlayer(position)
         if (!resumePlayback) {
           this.player.pause()
