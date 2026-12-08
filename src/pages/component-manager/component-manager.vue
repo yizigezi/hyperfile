@@ -1,0 +1,273 @@
+<template>
+  <div class="component-manager-page">
+    <div class="component-manager-header">
+      <div class="component-back" @click="goBack"><text>‹ 返回</text></div>
+      <text class="component-title">组件管理</text>
+      <div class="component-refresh" @click="refresh"><text>刷新</text></div>
+    </div>
+
+    <div class="component-toolbar">
+      <div class="component-channel">
+        <text class="component-channel-label">测试版组件</text>
+        <text class="component-channel-hint">来自 HyperFile GitHub Pre-release</text>
+      </div>
+      <div class="component-source">
+        <text class="component-source-label">下载加速前缀</text>
+        <input class="component-source-input" value="{{ proxyPrefix }}" placeholder="例如 https://ghproxy.net/" @change="onProxyChange" />
+        <div class="component-save" @click="saveProxy"><text>保存</text></div>
+      </div>
+    </div>
+
+    <scroller class="component-list" scroll-y="true" show-scrollbar="false">
+      <text v-if="loading" class="component-empty">正在获取组件 Release…</text>
+      <text v-else-if="error" class="component-error">{{ error }}</text>
+      <text v-else-if="releases.length === 0" class="component-empty">暂无可用测试版组件</text>
+
+      <div class="component-card" v-for="release in releases" :key="release.id">
+        <div class="component-card-main">
+          <div class="component-card-copy">
+            <text class="component-name">Video Player</text>
+            <text class="component-version">{{ release.tag_name }}</text>
+            <text class="component-description">{{ release.name || 'X5 ARMv7HF 独立视频播放器' }}</text>
+            <text class="component-date">{{ formatDate(release.published_at) }}</text>
+          </div>
+          <div class="component-install" :class="installingId === release.id ? 'component-install-disabled' : ''" @click="installRelease(release)">
+            <text class="component-install-label">{{ installingId === release.id ? '处理中…' : '下载并安装' }}</text>
+          </div>
+        </div>
+      </div>
+
+      <div class="component-status" v-if="status">
+        <text class="component-status-text">{{ status }}</text>
+      </div>
+      <div class="component-footer">
+        <text class="component-footer-text">安装前会校验组件 ID、设备架构及 SHA256。下载失败时可配置 GitHub Release 代理前缀。</text>
+      </div>
+    </scroller>
+  </div>
+</template>
+
+<script>
+import { fs } from '../../utils/FileSystem/FileSystem.js'
+
+const APP_ID = '8026111800000010'
+const COMPONENT_ID = 'hyperfile.video-player'
+const RELEASES_API = 'https://api.github.com/repos/yizigezi/hyperfile/releases?per_page=100'
+const DATA_DIR = '/userdisk/HyperFile_Data/components'
+const SETTINGS_FILE = DATA_DIR + '/settings.json'
+const RELEASES_FILE = DATA_DIR + '/releases.json'
+const TASK_SCRIPT = DATA_DIR + '/component-manager-task.sh'
+
+export default {
+  name: 'component-manager',
+  data() {
+    return {
+      releases: [],
+      installed: false,
+      loading: false,
+      error: '',
+      status: '',
+      proxyPrefix: '',
+      installingId: null
+    }
+  },
+  onLoad() {
+    this.loadSettings()
+    this.refresh()
+  },
+  methods: {
+    async getNative() {
+      const module = await import('hyperfile_local_ops')
+      return module.default || module
+    },
+    async loadSettings() {
+      try {
+        const raw = await fs.readFile(SETTINGS_FILE)
+        const settings = JSON.parse(String(raw || '{}'))
+        this.proxyPrefix = String(settings.proxyPrefix || '')
+      } catch (e) {
+        this.proxyPrefix = ''
+      }
+    },
+    onProxyChange(value) {
+      this.proxyPrefix = String(value || '')
+    },
+    async saveProxy() {
+      try {
+        await fs.mkdir(DATA_DIR)
+        await fs.writeFile(SETTINGS_FILE, JSON.stringify({ proxyPrefix: this.proxyPrefix.trim() }))
+        this.showStatus('下载源设置已保存')
+      } catch (e) {
+        this.error = '保存下载源失败：' + (e && e.message ? e.message : e)
+      }
+    },
+    shellQuote(value) {
+      return "'" + String(value).replace(/'/g, "'\\''") + "'"
+    },
+    async runScript(script, timeoutMs) {
+      await fs.mkdir(DATA_DIR)
+      await fs.writeFile(TASK_SCRIPT, script)
+      const native = await this.getNative()
+      const task = await native.runScript(TASK_SCRIPT)
+      const deadline = Date.now() + (timeoutMs || 180000)
+      while (Date.now() < deadline) {
+        const result = await native.taskStatus(task.taskId)
+        if (!result.running) {
+          if (Number(result.exitCode) !== 0) {
+            throw new Error(String(result.output || '任务执行失败'))
+          }
+          return result.output || ''
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      throw new Error('任务超时')
+    },
+    async fetchFile(url, outputPath) {
+      const script = '#!/bin/sh\nset -eu\ncurl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output '
+        + this.shellQuote(outputPath) + ' ' + this.shellQuote(url) + '\n'
+      await this.runScript(script, 120000)
+    },
+    async refresh() {
+      this.loading = true
+      this.error = ''
+      try {
+        await this.fetchFile(RELEASES_API, RELEASES_FILE)
+        const raw = await fs.readFile(RELEASES_FILE)
+        const all = JSON.parse(String(raw || '[]'))
+        this.releases = all.filter(item =>
+          item && item.prerelease === true &&
+          typeof item.tag_name === 'string' &&
+          item.tag_name.indexOf('video-player-v') === 0 &&
+          Array.isArray(item.assets) &&
+          item.assets.some(asset => asset.name === 'HyperVideoPlayer.amr') &&
+          item.assets.some(asset => asset.name === 'release-manifest.json') &&
+          item.assets.some(asset => asset.name === 'SHA256SUMS')
+        )
+        this.releases.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+        const native = await this.getNative()
+        const apps = await native.listApps()
+        this.installed = Array.isArray(apps) && apps.some(app => String(app.appid || app.appId || '') === APP_ID)
+        if (!this.releases.length) this.status = 'Release 列表已更新，当前没有匹配的测试版'
+      } catch (e) {
+        this.error = '读取组件列表失败：' + (e && e.message ? e.message : e)
+      } finally {
+        this.loading = false
+      }
+    },
+    assetUrl(url) {
+      const prefix = String(this.proxyPrefix || '').trim()
+      if (!prefix) return url
+      return prefix.replace(/\\/+$/, '') + '/' + String(url).replace(/^https?:\\/\\//, '')
+    },
+    async installRelease(release) {
+      if (!release || this.installingId) return
+      const assets = release.assets || []
+      const findAsset = name => assets.find(asset => asset.name === name)
+      const amr = findAsset('HyperVideoPlayer.amr')
+      const manifestAsset = findAsset('release-manifest.json')
+      const sums = findAsset('SHA256SUMS')
+      if (!amr || !manifestAsset || !sums) {
+        this.error = 'Release 缺少安装包或校验文件'
+        return
+      }
+      this.installingId = release.id
+      this.error = ''
+      this.status = '正在下载组件及校验文件…'
+      try {
+        const amrPath = DATA_DIR + '/HyperVideoPlayer.amr'
+        const manifestPath = DATA_DIR + '/release-manifest.json'
+        const sumsPath = DATA_DIR + '/SHA256SUMS'
+        const urls = [manifestAsset.browser_download_url, amr.browser_download_url, sums.browser_download_url]
+        const outputs = [manifestPath, amrPath, sumsPath]
+        let script = '#!/bin/sh\nset -eu\n'
+        for (let i = 0; i < urls.length; i++) {
+          script += 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output '
+            + this.shellQuote(outputs[i]) + ' ' + this.shellQuote(this.assetUrl(urls[i])) + '\n'
+        }
+        script += 'cd ' + this.shellQuote(DATA_DIR) + '\nsha256sum -c SHA256SUMS\n'
+        await this.runScript(script, 300000)
+
+        const manifestRaw = await fs.readFile(manifestPath)
+        const manifest = JSON.parse(String(manifestRaw || '{}'))
+        if (manifest.id !== COMPONENT_ID || String(manifest.appId) !== APP_ID) {
+          throw new Error('组件身份不匹配，已拒绝安装')
+        }
+        if (!Array.isArray(manifest.platform) || manifest.platform.indexOf('youdao-x5') < 0 ||
+            !Array.isArray(manifest.architecture) || manifest.architecture.indexOf('armv7hf') < 0) {
+          throw new Error('组件不适用于当前设备')
+        }
+        this.status = '校验通过，正在调用系统安装器…'
+        const native = await this.getNative()
+        const task = await native.installAmr(amrPath)
+        await this.waitTask(native, task.taskId, 300000)
+        this.installed = true
+        this.showStatus('组件安装完成')
+      } catch (e) {
+        this.error = '安装失败：' + (e && e.message ? e.message : e)
+      } finally {
+        this.installingId = null
+      }
+    },
+    async waitTask(native, taskId, timeoutMs) {
+      const deadline = Date.now() + timeoutMs
+      while (Date.now() < deadline) {
+        const result = await native.taskStatus(taskId)
+        if (!result.running) {
+          if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
+          return result
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      throw new Error('系统安装任务超时')
+    },
+    showStatus(message) {
+      this.status = message
+    },
+    formatDate(value) {
+      if (!value) return '发布时间未知'
+      return String(value).replace('T', ' ').replace('Z', ' UTC')
+    },
+    goBack() {
+      this.$page.finish()
+    }
+  }
+}
+</script>
+
+<style lang="less">
+@import '../../styles/material.less';
+
+.component-manager-page { width:100%; height:100%; background-color:@surface; flex-direction:column; }
+.component-manager-header { height:58px; flex-direction:row; align-items:center; padding-left:16px; padding-right:16px; }
+.component-back { width:92px; height:42px; justify-content:center; }
+.component-back text { color:@on-surface; font-size:15px; }
+.component-title { flex:1; color:@on-surface; font-size:19px; font-weight:bold; }
+.component-refresh { width:64px; height:40px; align-items:center; justify-content:center; background-color:@surface-container; border-radius:20px; }
+.component-refresh text { color:@on-surface; font-size:13px; }
+.component-toolbar { padding:10px 18px 12px; background-color:@surface-container-low; }
+.component-channel { flex-direction:row; align-items:center; }
+.component-channel-label { color:@on-surface; font-size:15px; font-weight:bold; }
+.component-channel-hint { margin-left:12px; color:@on-surface-variant; font-size:11px; }
+.component-source { margin-top:8px; flex-direction:row; align-items:center; }
+.component-source-label { width:112px; color:@on-surface-variant; font-size:12px; }
+.component-source-input { flex:1; height:36px; padding-left:10px; padding-right:10px; background-color:@surface; border-radius:8px; color:@on-surface; font-size:12px; }
+.component-save { width:56px; height:34px; margin-left:8px; align-items:center; justify-content:center; border-radius:17px; background-color:@primary; }
+.component-save text { color:@on-primary; font-size:12px; }
+.component-list { flex:1; width:100%; padding:12px 16px; }
+.component-card { margin-bottom:10px; padding:14px; border-radius:14px; background-color:@surface-container; }
+.component-card-main { flex-direction:row; align-items:center; }
+.component-card-copy { flex:1; }
+.component-name { color:@on-surface; font-size:16px; font-weight:bold; }
+.component-version { margin-top:4px; color:@primary; font-size:12px; }
+.component-description { margin-top:4px; color:@on-surface-variant; font-size:12px; }
+.component-date { margin-top:5px; color:@outline; font-size:10px; }
+.component-install { width:104px; height:38px; margin-left:12px; border-radius:19px; background-color:@primary; align-items:center; justify-content:center; }
+.component-install-disabled { opacity:0.5; }
+.component-install-label { color:@on-primary; font-size:12px; font-weight:bold; }
+.component-empty { padding:24px; color:@on-surface-variant; font-size:13px; }
+.component-error { padding:18px; color:@error; font-size:12px; }
+.component-status { margin:6px 0; padding:10px 12px; border-radius:8px; background-color:@surface-container-high; }
+.component-status-text { color:@on-surface; font-size:12px; }
+.component-footer { padding:10px 4px 18px; }
+.component-footer-text { color:@outline; font-size:10px; }
+</style>
