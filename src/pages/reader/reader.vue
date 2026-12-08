@@ -42,20 +42,28 @@
       <div class="toc-panel" @click.stop>
         <div class="reader-panel-header" :style="{flexDirection: 'row'}">
           <text class="reader-panel-title">目录 · {{ chapters.length }} 章</text>
-          <div class="reader-panel-close" @click="closeDialog">
+          <div class="toc-header-actions">
+            <div class="toc-nav-button" :class="tocColumnPage <= 0 ? 'toc-nav-disabled' : ''" @click="previousTocColumns">
+              <text class="toc-nav-label">上一组</text>
+            </div>
+            <text class="toc-page-indicator">{{ tocColumnPage + 1 }}/{{ tocColumnPageCount }}</text>
+            <div class="toc-nav-button" :class="tocColumnPage >= tocColumnPageCount - 1 ? 'toc-nav-disabled' : ''" @click="nextTocColumns">
+              <text class="toc-nav-label">下一组</text>
+            </div>
+            <div class="reader-panel-close" @click="closeDialog">
             <image class="material-icon" src="/assets/icons/close.png" />
           </div>
         </div>
-        <scroller class="toc-scroll" scroll-x="true" show-scrollbar="false">
-          <div class="toc-columns" :style="{ width: (chapterColumns.length * 260) + 'px' }">
-            <div class="toc-column" v-for="(column, columnIndex) in chapterColumns" :key="columnIndex">
+        <div class="toc-scroll" @touchstart="onTocTouchStart" @touchend="onTocTouchEnd">
+          <div class="toc-columns">
+            <div class="toc-column" v-for="(column, columnIndex) in visibleChapterColumns" :key="columnIndex">
               <div class="toc-row" v-for="chapter in column" :key="chapter.index" @click="jumpToChapter(chapter.index)">
                 <text :class="chapter.index === currentChapter ? 'toc-label toc-label-active' : 'toc-label'">{{ chapter.title }}</text>
                 <text class="toc-page">{{ chapter.page + 1 }}</text>
               </div>
             </div>
           </div>
-        </scroller>
+        </div>
       </div>
     </div>
 
@@ -180,6 +188,8 @@ export default {
       settings: getReaderSettings(),
       settingsVisible: false,
       tocVisible: false,
+      tocColumnPage: 0,
+      tocTouchStartX: null,
       book: null,
       chunkPages: [],
       chunkIndex: -1,
@@ -231,6 +241,12 @@ export default {
         columns.push(column)
       }
       return columns
+    },
+    visibleChapterColumns() {
+      return this.chapterColumns.slice(this.tocColumnPage * 2, this.tocColumnPage * 2 + 2)
+    },
+    tocColumnPageCount() {
+      return Math.max(1, Math.ceil(this.chapterColumns.length / 2))
     }
   },
   methods: {
@@ -387,8 +403,38 @@ export default {
         this.closeDialog()
         return
       }
+      this.tocColumnPage = 0
+      this.tocTouchStartX = null
       this.tocVisible = true
       this.settingsVisible = false
+    },
+    getTocTouchX(event) {
+      if (!event) return null
+      const touch = (event.changedTouches && event.changedTouches[0]) ||
+        (event.touches && event.touches[0]) ||
+        (event.detail && event.detail.changedTouches && event.detail.changedTouches[0])
+      if (!touch) return null
+      const value = touch.clientX !== undefined ? touch.clientX :
+        (touch.pageX !== undefined ? touch.pageX : touch.screenX)
+      return typeof value === 'number' ? value : null
+    },
+    onTocTouchStart(event) {
+      this.tocTouchStartX = this.getTocTouchX(event)
+    },
+    onTocTouchEnd(event) {
+      const endX = this.getTocTouchX(event)
+      if (this.tocTouchStartX === null || endX === null) return
+      const delta = endX - this.tocTouchStartX
+      this.tocTouchStartX = null
+      if (Math.abs(delta) < 36) return
+      if (delta < 0) this.nextTocColumns()
+      else this.previousTocColumns()
+    },
+    previousTocColumns() {
+      if (this.tocColumnPage > 0) this.tocColumnPage--
+    },
+    nextTocColumns() {
+      if (this.tocColumnPage < this.tocColumnPageCount - 1) this.tocColumnPage++
     },
     toggleSettings() {
       if (this.settingsVisible) {
@@ -488,7 +534,12 @@ export default {
 .reader-layout-right { width:76px; height:100%; flex-shrink:0; flex-direction:column; }
 .reader-layout-right-scroll { width:76px; height:0; flex:1; }
 .reader-layout-right-content { width:76px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
-.reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
+ .reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
+.toc-header-actions { flex-direction:row; align-items:center; }
+.toc-nav-button { min-width:48px; height:30px; padding-left:6px; padding-right:6px; border-radius:15px; background-color:@surface-container; align-items:center; justify-content:center; }
+.toc-nav-disabled { opacity:0.35; }
+.toc-nav-label { color:@on-surface; font-size:11px; }
+.toc-page-indicator { color:@on-surface-variant; font-size:11px; margin-left:6px; margin-right:6px; }
 
 @import '../../styles/material.less';
 </style>
