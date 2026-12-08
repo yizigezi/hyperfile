@@ -20,9 +20,9 @@
         "beta"
       ],
       "releaseTagPrefix": "video-player-v",
-      "latestBetaTag": "video-player-v0.1.0-beta.5",
-      "latestBetaCommit": "d767334e35ab684b86f1d0930ae5f396302481f7",
-      "updatedAt": "2026-12-08T05:08:05.493Z"
+      "latestBetaTag": "video-player-v0.1.0-beta.6",
+      "latestBetaCommit": "6dbd4173793071652853b8584fb341902ae67926",
+      "updatedAt": "2026-12-08T05:10:59.552Z"
     }
   ]
 }
