@@ -36,3 +36,5 @@ This component is independently packaged, but the host-side component manager an
 Beta release tags are pinned to the exact workflow build commit (`github.sha`) so the source snapshot matches the uploaded AMR.
 
 The registry index is refreshed automatically after each successful beta release.
+
+Registry publication rebases on the latest branch head before pushing to avoid losing concurrent host-app commits.
