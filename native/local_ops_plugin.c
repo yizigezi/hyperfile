@@ -8,6 +8,7 @@
 #include "amr_info.h"
 #include "amr_update.h"
 #include "app_manager.h"
+#include "cacert_bundle.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -53,6 +54,57 @@ static JSValue rejected_promise(JSContext *ctx, const char *op, int err)
     JS_FreeValue(ctx, funcs[0]);
     JS_FreeValue(ctx, funcs[1]);
     return promise;
+}
+
+
+#define HF_CA_BUNDLE_PATH "/tmp/hyperfile-ca-bundle.pem"
+
+static int ensure_ca_bundle_file(void)
+{
+    char temp[PATH_MAX];
+    int fd, saved = 0;
+    int n = snprintf(temp, sizeof(temp), "%s.tmp.%ld", HF_CA_BUNDLE_PATH, (long)getpid());
+    size_t offset = 0;
+    const size_t length = sizeof(hf_ca_bundle) - 1;
+
+    if (n < 0 || (size_t)n >= sizeof(temp)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    fd = open(temp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0) return -1;
+
+    while (offset < length) {
+        ssize_t amount = write(fd, hf_ca_bundle + offset, length - offset);
+        if (amount < 0 && errno == EINTR) continue;
+        if (amount <= 0) {
+            saved = amount == 0 ? EIO : errno;
+            goto fail;
+        }
+        offset += (size_t)amount;
+    }
+    if (fsync(fd) != 0) { saved = errno; goto fail; }
+    if (close(fd) != 0) { fd = -1; saved = errno; goto fail; }
+    fd = -1;
+    if (rename(temp, HF_CA_BUNDLE_PATH) != 0) { saved = errno; goto fail; }
+    return 0;
+
+fail:
+    if (fd >= 0) close(fd);
+    unlink(temp);
+    errno = saved ? saved : EIO;
+    return -1;
+}
+
+static JSValue js_ensure_ca_bundle(JSContext *ctx, JSValueConst this_val,
+                                   int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    if (ensure_ca_bundle_file() != 0)
+        return rejected_promise(ctx, "ensureCaBundle", errno);
+    return resolved(ctx, JS_NewString(ctx, HF_CA_BUNDLE_PATH));
 }
 
 static int make_paths(pid_t pid, char *log, size_t logcap,
@@ -971,6 +1023,7 @@ static int module_init(JSContext *ctx, JSModuleDef *m)
     JS_SetPropertyStr(ctx, api, "startApp", JS_NewCFunction(ctx, js_start_app, "startApp", 1));
     JS_SetPropertyStr(ctx, api, "uninstallApp", JS_NewCFunction(ctx, js_uninstall_app, "uninstallApp", 1));
     JS_SetPropertyStr(ctx, api, "runScript", JS_NewCFunction(ctx, js_run_script, "runScript", 1));
+    JS_SetPropertyStr(ctx, api, "ensureCaBundle", JS_NewCFunction(ctx, js_ensure_ca_bundle, "ensureCaBundle", 0));
     JS_SetPropertyStr(ctx, api, "taskStatus", JS_NewCFunction(ctx, js_task_status, "taskStatus", 1));
     JS_SetPropertyStr(ctx, api, "buildPages", JS_NewCFunction(ctx, js_build_pages, "buildPages", 3));
     JS_SetPropertyStr(ctx, api, "readBinary", JS_NewCFunction(ctx, js_read_binary, "readBinary", 1));

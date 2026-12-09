@@ -133,9 +133,15 @@ export default {
       }
       throw new Error('任务超时')
     },
+    async getCurlCaOption() {
+      const native = await this.getNative()
+      const caPath = await native.ensureCaBundle()
+      return '--cacert ' + this.shellQuote(caPath)
+    },
     async fetchFile(url, outputPath) {
       const proxied = this.assetUrl(url)
-      const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputPath) + ' '
+      const caOption = await this.getCurlCaOption()
+      const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputPath) + ' '
       let script = '#!/bin/sh\nset -eu\n'
       if (proxied !== url) {
         script += 'if ! ' + command + this.shellQuote(proxied) + '; then\n  ' + command + this.shellQuote(url) + '\nfi\n'
@@ -201,10 +207,11 @@ export default {
         const sumsPath = DATA_DIR + '/SHA256SUMS'
         const urls = [manifestAsset.browser_download_url, amr.browser_download_url, sums.browser_download_url]
         const outputs = [manifestPath, amrPath, sumsPath]
+        const caOption = await this.getCurlCaOption()
         let script = '#!/bin/sh\nset -eu\n'
         for (let i = 0; i < urls.length; i++) {
           const primary = this.assetUrl(urls[i])
-          const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
+          const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
           if (primary !== urls[i]) {
             script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
           } else {
