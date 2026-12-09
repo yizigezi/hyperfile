@@ -46,8 +46,8 @@
             <image class="material-icon" src="/assets/icons/close.png" />
           </div>
         </div>
-        <scroller class="toc-scroll" scroll-x="true" show-scrollbar="false">
-          <div class="toc-columns" :style="{ width: (chapterColumns.length * 260) + 'px' }">
+        <scroller class="toc-scroll" :style="{ flexDirection: 'row' }" scroll-direction="horizontal" show-scrollbar="false">
+          <div class="toc-columns" :style="{ flexDirection: 'row', width: (chapterColumns.length * 260) + 'px' }">
             <div class="toc-column" v-for="(column, columnIndex) in chapterColumns" :key="columnIndex">
               <div class="toc-row" v-for="chapter in column" :key="chapter.index" @click="jumpToChapter(chapter.index)">
                 <text :class="chapter.index === currentChapter ? 'toc-label toc-label-active' : 'toc-label'">{{ chapter.title }}</text>
@@ -489,6 +489,15 @@ export default {
 .reader-layout-right-scroll { width:76px; height:0; flex:1; }
 .reader-layout-right-content { width:76px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
 .reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
+.reader-panel-mask { position:absolute; left:0; right:0; top:0; bottom:0; background-color:rgba(0,0,0,0.55); align-items:center; justify-content:center; }
+.toc-panel { width:720px; height:224px; max-height:224px; padding:12px; background-color:#202124; flex-direction:column; }
+.toc-scroll { width:100%; height:0; flex:1; flex-direction:row; }
+.toc-columns { height:100%; flex-direction:row; }
+.toc-column { width:260px; height:100%; flex-shrink:0; flex-direction:column; padding-right:8px; }
+.toc-row { width:252px; height:42px; flex-shrink:0; flex-direction:row; align-items:center; padding-left:8px; padding-right:8px; }
+.toc-label { flex:1; color:#e8eaed; font-size:13px; }
+.toc-label-active { color:#a8c7fa; }
+.toc-page { width:34px; color:#9aa0a6; font-size:11px; text-align:right; }
 
 @import '../../styles/material.less';
 </style>
