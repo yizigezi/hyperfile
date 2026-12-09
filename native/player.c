@@ -1847,7 +1847,6 @@ static int session_start(struct session *s, long start_ms, int with_audio, const
     /* 所有带音频的视频都拆成两个 FFmpeg 进程：
      * 视频进程只负责视频解码/滤镜/帧输出；音频进程只负责音轨解码/PCM 输出。
      * DASH 使用 audio_input；单文件则由音频进程从 input 独立读取同一文件/URL。 */
-    int split_audio = with_audio;
     s->video_spawn_at = now_seconds();
     if (spawn_ffmpeg(s, start_ms, 0) != 0) {
         set_error(s, "无法启动 ffmpeg 进程");
