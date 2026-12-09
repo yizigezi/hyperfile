@@ -1,24 +1,22 @@
 <template>
   <div class="component-manager-page">
     <div class="component-manager-header">
-      <div class="component-back" @click="goBack"><text>‹ 返回</text></div>
-      <text class="component-title">组件管理</text>
-      <div class="component-refresh" @click="refresh"><text>刷新</text></div>
+      <div class="component-back" @click="settingsOpen ? settingsOpen = false : goBack()">
+        <image v-if="!settingsOpen" class="component-settings-icon" src="/assets/icons/settings.png" />
+        <text v-else>‹ 返回</text>
+      </div>
+      <text v-if="settingsOpen" class="component-title">设置</text>
+      <div v-if="!settingsOpen" class="component-refresh" @click="refresh"><text>刷新</text></div>
     </div>
 
-    <div class="component-toolbar">
-      <div class="component-channel">
-        <text class="component-channel-label">测试版组件</text>
-        <text class="component-channel-hint">来自 HyperFile GitHub Pre-release</text>
-      </div>
-      <div class="component-source">
-        <text class="component-source-label">下载加速前缀</text>
-        <div class="component-source-input" @click="editProxy"><text class="component-source-value">{{ proxyPrefix || '点击设置 ghproxy 前缀' }}</text></div>
-        <div class="component-save" @click="saveProxy"><text>保存</text></div>
-      </div>
+    <div v-if="settingsOpen" class="component-settings-panel">
+      <text class="component-channel-label">下载源</text>
+      <text class="component-channel-hint">设置 GitHub Release 下载代理前缀，留空时直接连接 GitHub。</text>
+      <div class="component-source-input" @click="editProxy"><text class="component-source-value">{{ proxyPrefix || '未设置（GitHub 直连）' }}</text></div>
+      <div class="component-save" @click="saveProxy"><text>保存设置</text></div>
     </div>
 
-    <scroller class="component-list" scroll-y="true" show-scrollbar="false">
+    <scroller v-else class="component-list" scroll-y="true" show-scrollbar="false">
       <text v-if="loading" class="component-empty">正在获取组件 Release…</text>
       <text v-else-if="error" class="component-error">{{ error }}</text>
       <text v-else-if="releases.length === 0" class="component-empty">暂无可用测试版组件</text>
@@ -72,7 +70,8 @@ export default {
       error: '',
       status: '',
       proxyPrefix: '',
-      installingId: null
+      installingId: null,
+      settingsOpen: false
     }
   },
   methods: {
@@ -276,9 +275,9 @@ export default {
 @import '../../styles/material.less';
 
 .component-manager-page { width:100%; height:100%; background-color:@surface; flex-direction:column; }
-.component-manager-header { height:58px; flex-direction:row; align-items:center; padding-left:16px; padding-right:16px; }
-.component-back { width:92px; height:42px; justify-content:center; }
-.component-back text { color:@on-surface; font-size:15px; }
+.component-manager-header { height:48px; flex-direction:row; align-items:center; padding-left:16px; padding-right:16px; }
+.component-back { width:48px; height:42px; justify-content:center; }
+.component-back text { color:@on-surface; font-size:15px; }\n.component-settings-icon { width:24px; height:24px; }\n.component-settings-panel { flex:1; padding:16px 18px; }
 .component-title { flex:1; color:@on-surface; font-size:19px; font-weight:bold; }
 .component-refresh { width:64px; height:40px; align-items:center; justify-content:center; background-color:@surface-container; border-radius:20px; }
 .component-refresh text { color:@on-surface; font-size:13px; }
