@@ -1,7 +1,7 @@
 <template>
   <div class="component-manager-page">
     <div class="component-manager-header">
-      <div class="component-back" @click="settingsOpen ? settingsOpen = false : goBack()">
+      <div class="component-back" @click="settingsOpen = !settingsOpen">
         <image v-if="!settingsOpen" class="component-settings-icon" src="/assets/icons/settings.png" />
         <text v-else>‹ 返回</text>
       </div>
