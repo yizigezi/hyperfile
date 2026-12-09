@@ -884,7 +884,11 @@ static int spawn_ffaudio(struct session *s) {
     char ss[32];
     char arbuf[16];
     char hdr[544];
+    /* DASH 使用独立音轨 URL；普通 MP4 等单文件则从主输入单独读取音轨。
+     * 两种情况都让音频解码脱离视频 FFmpeg 进程，避免音频解码被视频滤镜/软解挤占。 */
+    const char *audio_source = s->audio_input[0] ? s->audio_input : s->input;
 
+    if (!audio_source || !audio_source[0]) return -1;
     if (pipe(apipe) != 0) return -1;
     fcntl(apipe[1], F_SETPIPE_SZ, 262144);
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(s->start_ms / 1000), (long)(s->start_ms % 1000));
@@ -931,7 +935,7 @@ static int spawn_ffaudio(struct session *s) {
         argv[i++] = "65536";
         argv[i++] = "-analyzeduration";
         argv[i++] = "5000000";
-        if (is_http_url(s->audio_input)) {
+        if (is_http_url(audio_source)) {
             argv[i++] = "-rw_timeout";
             argv[i++] = "15000000";
             argv[i++] = "-reconnect";
@@ -946,7 +950,7 @@ static int spawn_ffaudio(struct session *s) {
         argv[i++] = "-ss";
         argv[i++] = ss;
         argv[i++] = "-i";
-        argv[i++] = s->audio_input;
+        argv[i++] = (char *)audio_source;
         argv[i++] = "-map";
         argv[i++] = "0:a:0";
         argv[i++] = "-ac";
@@ -1840,34 +1844,24 @@ static int session_start(struct session *s, long start_ms, int with_audio, const
     s->last_blit_at = now_seconds();
     s->gate_wait_ms = 0;
 
-    /* DASH（有第二输入音频轨）→ 音频走独立进程，视频进程只需单输出；
-     * durl 回退（单文件，音视频同文件）→ 保持原双输出同进程模式 */
-    int split_audio = with_audio && s->audio_input[0];
+    /* 所有带音频的视频都拆成两个 FFmpeg 进程：
+     * 视频进程只负责视频解码/滤镜/帧输出；音频进程只负责音轨解码/PCM 输出。
+     * DASH 使用 audio_input；单文件则由音频进程从 input 独立读取同一文件/URL。 */
+    int split_audio = with_audio;
     s->video_spawn_at = now_seconds();
-    if (spawn_ffmpeg(s, start_ms, with_audio && !split_audio) != 0) {
+    if (spawn_ffmpeg(s, start_ms, 0) != 0) {
         set_error(s, "无法启动 ffmpeg 进程");
         s->state = ST_ERROR;
         return -1;
     }
     if (with_audio) {
         int afail = 0;
-        if (split_audio && spawn_ffaudio(s) != 0) afail = 1;
+        if (spawn_ffaudio(s) != 0) afail = 1;
         if (!afail && spawn_aplay(s, audio_device) != 0) afail = 1;
         if (afail) {
-            /* 音频不可用不致命：退化为仅视频 + 墙钟节拍。
-             * split 模式的视频进程本就是单输出（无需重启）；durl 模式的进程带音频输出 → 重启。 */
+            /* 音频不可用不致命：视频进程始终只输出画面，直接退化为仅视频 + 墙钟节拍。 */
             kill_child(&s->ff_a_pid);
             close_fd(&s->audio_fd);
-            if (!split_audio) {
-                kill_child(&s->ff_pid);
-                close_fd(&s->video_fd);
-                s->video_spawn_at = now_seconds();
-                if (spawn_ffmpeg(s, start_ms, 0) != 0) {
-                    set_error(s, "无法启动解码进程");
-                    s->state = ST_ERROR;
-                    return -1;
-                }
-            }
             s->audio_enabled = 0;
             s->paced = 1;
             clock_gettime(CLOCK_MONOTONIC, &s->started_at);
