@@ -9,8 +9,8 @@
         <div :class="(page === 'settings' || page === 'about') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('settings')">
           <text :class="(page === 'settings' || page === 'about') ? 'nav-label nav-label-active' : 'nav-label'">设置</text>
         </div>
-        <div :class="(page === 'apps' || page === 'app-manager') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
-          <text :class="(page === 'apps' || page === 'app-manager') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
+        <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
+          <text :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
         </div>
       </div>
       <text class="path-label" v-if="page === 'local'">{{ currentPath }}</text>
@@ -33,6 +33,12 @@
       </div>
       <div class="icon-btn gap-left" v-if="page === 'app-manager'" @click="openAppInstall">
         <image class="material-icon" src="/assets/icons/add.png" />
+      </div>
+      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="switchPage('apps')">
+        <image class="material-icon" src="/assets/icons/arrow_back.png" />
+      </div>
+      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="refreshComponents">
+        <image class="material-icon" src="/assets/icons/refresh.png" />
       </div>
     </div>
 
@@ -330,6 +336,61 @@
                 </div>
               </div>
               <text v-if="!selectedManagedApp.uninstallAllowed" class="file-detail-hint">此应用未声明允许卸载。</text>
+            </div>
+          </scroller>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-body apps-body app-manager-body component-manager-body" v-else-if="page === 'component-manager'">
+      <div class="component-manager-toolbar">
+        <div class="component-manager-toolbar-copy">
+          <text class="component-manager-toolbar-title">组件管理</text>
+          <text class="component-manager-toolbar-hint">管理可安装的 HyperFile 扩展组件</text>
+        </div>
+        <div class="component-manager-source" @click="editComponentProxy">
+          <text class="component-manager-source-label">下载源</text>
+          <text class="component-manager-source-value">{{ componentProxyPrefix || '设置代理前缀' }}</text>
+        </div>
+      </div>
+      <div v-if="componentLoading" class="local-status"><text class="empty-text">正在获取组件列表…</text></div>
+      <div v-else-if="componentError" class="local-status"><text class="error-text">{{ componentError }}</text></div>
+      <div v-else-if="componentReleases.length === 0" class="local-status"><text class="empty-text">暂无可用组件版本</text></div>
+      <div v-else class="local-browser">
+        <scroller class="local-shelf" :style="{flexDirection: 'row'}" scroll-direction="horizontal" show-scrollbar="false">
+          <div :class="componentSelected && componentSelected.id === release.id ? 'local-file-card local-file-card-selected' : 'local-file-card'" v-for="release in componentReleases" :key="release.id" @click="selectComponentRelease(release)">
+            <div class="local-card-cover"><image class="local-card-icon" src="/assets/icons/package.png" /></div>
+            <div class="local-card-name-viewport"><text class="local-card-name">Video Player</text></div>
+            <text class="local-card-meta">{{ release.tag_name }}</text>
+          </div>
+        </scroller>
+        <div v-if="componentSelected" class="file-detail-panel">
+          <div class="file-detail-heading">
+            <text class="file-detail-name">Video Player</text>
+            <text class="file-detail-kind">{{ componentInstalled ? '已安装组件' : '可安装组件' }}</text>
+          </div>
+          <div class="file-detail-tabs">
+            <div :class="componentDetailTab === 'install' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="componentDetailTab = 'install'"><text :class="componentDetailTab === 'install' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">安装</text></div>
+            <div :class="componentDetailTab === 'properties' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="componentDetailTab = 'properties'"><text :class="componentDetailTab === 'properties' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">属性</text></div>
+            <div :class="componentDetailTab === 'source' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="componentDetailTab = 'source'"><text :class="componentDetailTab === 'source' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">下载源</text></div>
+          </div>
+          <scroller class="file-detail-scroll" scroll-y="true" show-scrollbar="false">
+            <div v-if="componentDetailTab === 'install'" class="file-open-list">
+              <div class="file-open-row" @click="installSelectedComponent"><image class="file-open-icon" src="/assets/icons/download.png" /><text class="file-open-label">{{ componentInstalling ? '正在安装…' : (componentInstalled ? '重新安装 / 更新' : '下载并安装') }}</text></div>
+              <text class="file-detail-hint">版本：{{ componentSelected.tag_name }}</text>
+              <text class="file-detail-hint">安装前会校验组件 ID、设备架构和 SHA256。</text>
+              <text v-if="componentStatus" class="file-detail-hint">{{ componentStatus }}</text>
+            </div>
+            <div v-else-if="componentDetailTab === 'properties'" class="file-properties">
+              <text class="file-property-label">组件 ID</text><text class="file-property-value">hyperfile.video-player</text>
+              <text class="file-property-label">App ID</text><text class="file-property-value">8026111800000010</text>
+              <text class="file-property-label">设备架构</text><text class="file-property-value">Youdao X5 · ARMv7HF</text>
+              <text class="file-property-label">版本</text><text class="file-property-value">{{ componentSelected.tag_name }}</text>
+            </div>
+            <div v-else class="file-properties">
+              <text class="file-property-label">下载代理前缀</text><text class="file-property-value">{{ componentProxyPrefix || '未设置（GitHub 直连）' }}</text>
+              <div class="file-operation-button" @click="editComponentProxy"><text class="file-operation-label">修改代理前缀</text></div>
+              <div class="file-operation-button" @click="saveComponentProxy"><text class="file-operation-label">保存下载源</text></div>
             </div>
           </scroller>
         </div>
@@ -714,7 +775,16 @@ export default {
       showScriptResult: false,
       scriptResultTitle: '',
       scriptResultText: '',
-      scriptRunning: false
+      scriptRunning: false,
+      componentReleases: [],
+      componentSelected: null,
+      componentLoading: false,
+      componentError: '',
+      componentStatus: '',
+      componentProxyPrefix: '',
+      componentInstalling: false,
+      componentInstalled: false,
+      componentDetailTab: 'install'
     }
   },
   // 首次加载由 Vue created 触发（必火）；页面钩子双保险：
@@ -775,6 +845,7 @@ export default {
       if (next === 'local') this.refreshLocal()
       if (next === 'share') this.refreshShare()
       if (next === 'app-manager') this.refreshApps()
+      if (next === 'component-manager') this.refreshComponents()
     },
     showToast(message) {
       this.toast = message
@@ -911,7 +982,7 @@ export default {
       if (app.action === 'share') this.switchPage('share')
       else if (app.action === 'shelf') this.OpenShelf()
       else if (app.action === 'app-manager') this.switchPage('app-manager')
-      else if (app.action === 'component-manager') $falcon.navTo('component-manager', {})
+      else if (app.action === 'component-manager') this.switchPage('component-manager')
       else if (app.action === 'hypermail') $falcon.navTo('falcon://' + app.appid + '/index', {})
     },
     openManagedAppDirectory(app) {
@@ -972,6 +1043,139 @@ export default {
       } finally {
         this.appsLoading = false
       }
+    },
+    async runComponentScript(script, timeoutMs) {
+      const dir = '/userdisk/HyperFile_Data/components'
+      await fs.mkdir(dir)
+      const scriptPath = dir + '/component-manager-task.sh'
+      await fs.writeFile(scriptPath, script)
+      const native = await import('hyperfile_local_ops').then(m => m.default || m)
+      const task = await native.runScript(scriptPath)
+      const deadline = Date.now() + (timeoutMs || 180000)
+      while (Date.now() < deadline) {
+        const result = await native.taskStatus(task.taskId)
+        if (!result.running) {
+          if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '任务执行失败'))
+          return result.output || ''
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      throw new Error('任务超时')
+    },
+    componentAssetUrl(url) {
+      const prefix = String(this.componentProxyPrefix || '').trim()
+      return prefix ? prefix.replace(/\/+$/, '') + '/' + String(url) : url
+    },
+    async refreshComponents() {
+      this.componentLoading = true
+      this.componentError = ''
+      try {
+        const dir = '/userdisk/HyperFile_Data/components'
+        const registryPath = dir + '/registry.json'
+        const settingsPath = dir + '/settings.json'
+        await fs.mkdir(dir)
+        try {
+          const settings = JSON.parse(String(await fs.readFile(settingsPath) || '{}'))
+          this.componentProxyPrefix = String(settings.proxyPrefix || '')
+        } catch (e) { this.componentProxyPrefix = '' }
+        const registryUrl = 'https://raw.githubusercontent.com/yizigezi/hyperfile/feature/component-ecosystem/components/registry.json'
+        const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(registryPath) + ' '
+        const primary = this.componentAssetUrl(registryUrl)
+        let script = '#!/bin/sh\nset -eu\n'
+        if (primary !== registryUrl) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(registryUrl) + '\nfi\n'
+        else script += command + this.shellQuote(registryUrl) + '\n'
+        await this.runComponentScript(script, 120000)
+        const registry = JSON.parse(String(await fs.readFile(registryPath) || '{}'))
+        const component = Array.isArray(registry.components) ? registry.components.find(item => item.id === 'hyperfile.video-player') : null
+        const tag = component && component.latestBetaTag
+        this.componentReleases = tag ? [{
+          id: tag, tag_name: tag, name: '测试版 · ' + tag, published_at: component.updatedAt || '',
+          assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
+            name,
+            browser_download_url: 'https://github.com/yizigezi/hyperfile/releases/download/' + encodeURIComponent(tag) + '/' + name
+          }))
+        }] : []
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const result = await native.listApps()
+        const apps = Array.isArray(result) ? result : (result && Array.isArray(result.apps) ? result.apps : [])
+        this.componentInstalled = apps.some(app => String(app.appid || app.appId || '') === '8026111800000010')
+        this.componentSelected = this.componentReleases.length ? this.componentReleases[0] : null
+        if (!this.componentReleases.length) this.componentStatus = '当前注册表没有可用的测试版组件'
+      } catch (e) {
+        this.componentError = '读取组件列表失败：' + (e && e.message ? e.message : e)
+      } finally { this.componentLoading = false }
+    },
+    selectComponentRelease(release) {
+      this.componentSelected = release
+      this.componentDetailTab = 'install'
+    },
+    async editComponentProxy() {
+      try {
+        await beginTextEdit({ text: this.componentProxyPrefix, placeholder: 'https://ghproxy.net/', maxlength: 256, autofocus: true, multiLinesEditVisible: false, enterButtonText: '完成' }, (value, error) => {
+          if (error) this.componentError = '输入代理地址失败：' + error.message
+          else if (typeof value === 'string') this.componentProxyPrefix = value.trim()
+        })
+      } catch (e) { this.componentError = '无法打开输入法：' + (e && e.message ? e.message : e) }
+    },
+    async saveComponentProxy() {
+      try {
+        const dir = '/userdisk/HyperFile_Data/components'
+        await fs.mkdir(dir)
+        await fs.writeFile(dir + '/settings.json', JSON.stringify({ proxyPrefix: this.componentProxyPrefix.trim() }))
+        this.showToast('组件下载源已保存')
+      } catch (e) { this.componentError = '保存下载源失败：' + (e && e.message ? e.message : e) }
+    },
+    async installSelectedComponent() {
+      const release = this.componentSelected
+      if (!release || this.componentInstalling) return
+      const assets = release.assets || []
+      const findAsset = name => assets.find(asset => asset.name === name)
+      const amr = findAsset('HyperVideoPlayer.amr')
+      const manifest = findAsset('release-manifest.json')
+      const sums = findAsset('SHA256SUMS')
+      if (!amr || !manifest || !sums) { this.componentError = 'Release 缺少安装包或校验文件'; return }
+      this.componentInstalling = true
+      this.componentError = ''
+      this.componentStatus = '正在下载组件及校验文件…'
+      try {
+        const dir = '/userdisk/HyperFile_Data/components'
+        const amrPath = dir + '/HyperVideoPlayer.amr'
+        const manifestPath = dir + '/release-manifest.json'
+        const sumsPath = dir + '/SHA256SUMS'
+        const urls = [manifest.browser_download_url, amr.browser_download_url, sums.browser_download_url]
+        const outputs = [manifestPath, amrPath, sumsPath]
+        let script = '#!/bin/sh\nset -eu\n'
+        for (let i = 0; i < urls.length; i++) {
+          const primary = this.componentAssetUrl(urls[i])
+          const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
+          if (primary !== urls[i]) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
+          else script += command + this.shellQuote(urls[i]) + '\n'
+        }
+        script += 'cd ' + this.shellQuote(dir) + '\nsha256sum -c SHA256SUMS\n'
+        await this.runComponentScript(script, 300000)
+        const details = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
+        if (details.id !== 'hyperfile.video-player' || String(details.appId) !== '8026111800000010') throw new Error('组件身份不匹配，已拒绝安装')
+        if (!Array.isArray(details.platform) || details.platform.indexOf('youdao-x5') < 0 || !Array.isArray(details.architecture) || details.architecture.indexOf('armv7hf') < 0) throw new Error('组件不适用于当前设备')
+        this.componentStatus = '校验通过，正在调用系统安装器…'
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const task = await native.installAmr(amrPath)
+        const deadline = Date.now() + 300000
+        while (Date.now() < deadline) {
+          const result = await native.taskStatus(task.taskId)
+          if (!result.running) {
+            if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
+            this.componentInstalled = true
+            this.componentStatus = '组件安装完成'
+            this.showToast('视频播放器组件安装完成')
+            return
+          }
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        throw new Error('系统安装任务超时')
+      } catch (e) {
+        this.componentError = '安装失败：' + (e && e.message ? e.message : e)
+        this.componentStatus = ''
+      } finally { this.componentInstalling = false }
     },
     async StartManagedApp(app) {
       if (!app || !app.appid) return
@@ -1490,4 +1694,12 @@ export default {
 
 <style lang="less">
 @import '../../styles/material.less';
+.component-manager-body { flex-direction:column; }
+.component-manager-toolbar { min-height:48px; padding:6px 16px; flex-direction:row; align-items:center; justify-content:space-between; background-color:@surface-container-low; }
+.component-manager-toolbar-copy { flex:1; flex-direction:column; }
+.component-manager-toolbar-title { color:@on-surface; font-size:14px; font-weight:bold; }
+.component-manager-toolbar-hint { margin-top:2px; color:@on-surface-variant; font-size:10px; }
+.component-manager-source { max-width:300px; height:34px; padding:0 10px; flex-direction:row; align-items:center; background-color:@surface-container; border-radius:8px; }
+.component-manager-source-label { margin-right:8px; color:@on-surface-variant; font-size:11px; }
+.component-manager-source-value { color:@on-surface; font-size:11px; }
 </style>
