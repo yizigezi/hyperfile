@@ -1170,7 +1170,11 @@ export default {
         const manifestPath = dir + '/release-manifest.json'
         const caOption = await this.componentCurlCaOption()
         const url = 'https://github.com/yizigezi/hyperfile/releases/download/DEV-CHANNEL/release-manifest.json'
-        const script = '#!/bin/sh\nset -eu\ncurl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 60 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(manifestPath) + ' ' + this.shellQuote(url) + '\n'
+        const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 60 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(manifestPath) + ' '
+        const primary = this.componentAssetUrl(url)
+        let script = '#!/bin/sh\nset -eu\n'
+        if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(url) + '\nfi\n'
+        else script += command + this.shellQuote(url) + '\n'
         await this.runComponentScript(script, 90000)
         const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
         if (String(manifest.appid || '') !== HYPERFILE_APP_ID || !manifest.commit) throw new Error('更新清单身份或提交号无效')
