@@ -1164,6 +1164,7 @@ export default {
       this.appUpdateChecking = true
       this.updateStatus = 'checking'
       try {
+        await this.loadComponentSettings()
         const dir = '/userdisk/HyperFile_Data/updates'
         await fs.mkdir(dir)
         const manifestPath = dir + '/release-manifest.json'
@@ -1177,6 +1178,10 @@ export default {
         const localCommit = String(this.buildCommit || '').toLowerCase()
         const remoteCommit = String(manifest.commit || '').toLowerCase()
         this.updateStatus = localCommit && (remoteCommit === localCommit || remoteCommit.indexOf(localCommit) === 0) ? 'current' : 'available'
+        if (this.updateStatus === 'available') {
+          this.appUpdateStatus = '已找到 DEV-CHANNEL 测试版更新，可以下载并安装。'
+          this.page = 'app-update'
+        }
       } catch (e) {
         this.updateStatus = 'error'
         this.appUpdateStatus = '检查更新失败：' + (e && e.message ? e.message : e)
