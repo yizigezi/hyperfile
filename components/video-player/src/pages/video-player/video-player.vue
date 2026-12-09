@@ -2,7 +2,7 @@
   <div class="video-player-page video-layout">
     <div class="video-layout-back"><div class="video-layout-back-content">
       <div class="rail-button back-button" @click="goBack">
-        <text class="video-icon-text">‹</text>
+        <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
     </div></div>
     <div class="video-layout-left"><scroller class="video-layout-left-scroll" scroll-y="true" show-scrollbar="false"><div class="video-layout-left-content"><div class="video-layout-left-items">
@@ -26,7 +26,7 @@
         <text class="video-rail-label">+10s</text>
       </div>
       <div class="rail-button" @click="toggleSettings">
-        <text class="video-icon-text">设置</text>
+        <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
     </div></scroller></div>
     <div class="video-layout-dialog-host">
@@ -35,7 +35,7 @@
           <div class="reader-panel-header" :style="{flexDirection: 'row'}">
             <text class="reader-panel-title">播放设置</text>
             <div class="reader-panel-close" @click="closeSettings">
-              <text class="video-icon-text">×</text>
+              <image class="material-icon" src="/assets/icons/close.png" />
             </div>
           </div>
           <text class="reader-setting-label">画面比例</text>
@@ -313,7 +313,7 @@ export default {
   background-color: #000000;
 }
 
-.video-icon-text { color: #ffffff; font-size: 22px; text-align: center; }\n\n.video-message {
+.video-message {
   color: #ffffff;
   font-size: 13px;
   max-width: 580px;
