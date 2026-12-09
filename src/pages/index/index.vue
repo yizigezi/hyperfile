@@ -1160,7 +1160,7 @@ export default {
       } catch (e) { this.componentProxyPrefix = '' }
     },
     async checkAppUpdate() {
-      if (this.appUpdateChecking) return
+      if (this.appUpdateChecking || this.updateStatus === 'available' || this.updateStatus === 'current') return
       this.appUpdateChecking = true
       this.updateStatus = 'checking'
       try {
