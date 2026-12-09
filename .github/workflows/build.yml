@@ -101,7 +101,7 @@ jobs:
             builtAt: new Date().toISOString(),
             asset: 'HyperFile.amr'
           }
-          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\\n')
+          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
           NODE
           if gh release view DEV-CHANNEL >/dev/null 2>&1; then
             gh release delete DEV-CHANNEL --yes --cleanup-tag
