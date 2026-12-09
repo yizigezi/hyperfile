@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: hyperfile-build-${{ github.ref }}
@@ -78,3 +78,37 @@ jobs:
           path: "*.amr"
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish rolling DEV-CHANNEL release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/component-ecosystem'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AMR_FILE="$(find . -maxdepth 1 -type f -name '*.amr' -print -quit)"
+          test -n "$AMR_FILE"
+          cp "$AMR_FILE" HyperFile.amr
+          sha256sum HyperFile.amr > SHA256SUMS
+          node - <<'NODE'
+          const fs = require('fs')
+          const pkg = require('./package.json')
+          const manifest = {
+            appid: pkg.appid,
+            name: 'HyperFile',
+            version: pkg.version,
+            commit: process.env.GITHUB_SHA,
+            branch: process.env.GITHUB_REF_NAME,
+            builtAt: new Date().toISOString(),
+            asset: 'HyperFile.amr'
+          }
+          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\\n')
+          NODE
+          if gh release view DEV-CHANNEL >/dev/null 2>&1; then
+            gh release delete DEV-CHANNEL --yes --cleanup-tag
+          fi
+          git tag -f DEV-CHANNEL "$GITHUB_SHA"
+          git push origin refs/tags/DEV-CHANNEL --force
+          gh release create DEV-CHANNEL HyperFile.amr release-manifest.json SHA256SUMS \
+            --target "$GITHUB_SHA" --prerelease --title "DEV-CHANNEL" \
+            --notes "Rolling development build for HyperFile. Commit: $GITHUB_SHA"
+
