@@ -277,7 +277,8 @@ export default {
 .component-manager-page { width:100%; height:100%; background-color:@surface; flex-direction:column; }
 .component-manager-header { height:48px; flex-direction:row; align-items:center; padding-left:16px; padding-right:16px; }
 .component-back { width:48px; height:42px; justify-content:center; }
-.component-back text { color:@on-surface; font-size:15px; }\n.component-settings-icon { width:24px; height:24px; }\n.component-settings-panel { flex:1; padding:16px 18px; }
+.component-back text { color:@on-surface; font-size:15px; }
+.component-settings-icon { width:24px; height:24px; }\n.component-settings-panel { flex:1; padding:16px 18px; }
 .component-title { flex:1; color:@on-surface; font-size:19px; font-weight:bold; }
 .component-refresh { width:64px; height:40px; align-items:center; justify-content:center; background-color:@surface-container; border-radius:20px; }
 .component-refresh text { color:@on-surface; font-size:13px; }
