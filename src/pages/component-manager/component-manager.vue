@@ -97,7 +97,11 @@ export default {
       try {
         await beginTextEdit({ text: this.proxyPrefix, placeholder: 'https://ghproxy.net/', maxlength: 256, autofocus: true, multiLinesEditVisible: false, enterButtonText: '完成' }, (value, error) => {
           if (error) this.error = '输入代理地址失败：' + error.message
-          else if (typeof value === 'string') this.proxyPrefix = value.trim()
+          else if (typeof value === 'string') {
+            this.proxyPrefix = value.trim()
+            /* 输入法完成后立即持久化，避免只更新页面状态、离开页面后丢失。 */
+            this.saveProxy()
+          }
         })
       } catch (e) {
         this.error = '无法打开输入法：' + (e && e.message ? e.message : e)
