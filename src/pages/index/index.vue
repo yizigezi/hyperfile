@@ -367,7 +367,6 @@
           <div class="file-detail-tabs">
             <div :class="componentDetailTab === 'install' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="componentDetailTab = 'install'"><text :class="componentDetailTab === 'install' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">安装</text></div>
             <div :class="componentDetailTab === 'properties' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="componentDetailTab = 'properties'"><text :class="componentDetailTab === 'properties' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">属性</text></div>
-            <div :class="componentDetailTab === 'source' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="componentDetailTab = 'source'"><text :class="componentDetailTab === 'source' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">下载源</text></div>
           </div>
           <scroller class="file-detail-scroll" scroll-y="true" show-scrollbar="false">
             <div v-if="componentDetailTab === 'install'" class="file-open-list">
@@ -381,11 +380,6 @@
               <text class="file-property-label">App ID</text><text class="file-property-value">8026111800000010</text>
               <text class="file-property-label">设备架构</text><text class="file-property-value">Youdao X5 · ARMv7HF</text>
               <text class="file-property-label">版本</text><text class="file-property-value">{{ componentSelected.tag_name }}</text>
-            </div>
-            <div v-else class="file-properties">
-              <text class="file-property-label">下载代理前缀</text><text class="file-property-value">{{ componentProxyPrefix || '未设置（GitHub 直连）' }}</text>
-              <div class="file-operation-button" @click="editComponentProxy"><text class="file-operation-label">修改代理前缀</text></div>
-              <div class="file-operation-button" @click="saveComponentProxy"><text class="file-operation-label">保存下载源</text></div>
             </div>
           </scroller>
         </div>
