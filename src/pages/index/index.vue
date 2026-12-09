@@ -376,7 +376,7 @@
           </div>
           <scroller class="file-detail-scroll" scroll-y="true" show-scrollbar="false">
             <div v-if="componentDetailTab === 'install'" class="file-open-list">
-              <div class="file-open-row" @click="installSelectedComponent"><image class="file-open-icon" src="/assets/icons/download.png" /><text class="file-open-label">{{ componentInstalling ? '正在安装…' : (componentInstalled ? '重新安装 / 更新' : '下载并安装') }}</text></div>
+              <div class="file-open-row" @click="installSelectedComponent"><image class="file-open-icon" src="/assets/icons/package.png" /><text class="file-open-label">{{ componentInstalling ? '正在安装…' : (componentInstalled ? '重新安装 / 更新' : '下载并安装') }}</text></div>
               <text class="file-detail-hint">版本：{{ componentSelected.tag_name }}</text>
               <text class="file-detail-hint">安装前会校验组件 ID、设备架构和 SHA256。</text>
               <text v-if="componentStatus" class="file-detail-hint">{{ componentStatus }}</text>
@@ -1069,6 +1069,7 @@ export default {
     async refreshComponents() {
       this.componentLoading = true
       this.componentError = ''
+      this.componentStatus = ''
       try {
         const dir = '/userdisk/HyperFile_Data/components'
         const registryPath = dir + '/registry.json'
