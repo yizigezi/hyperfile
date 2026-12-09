@@ -343,14 +343,9 @@
     </div>
 
     <div class="page-body apps-body app-manager-body component-manager-body" v-else-if="page === 'component-manager'">
-      <div class="component-manager-toolbar">
-        <div class="component-manager-toolbar-copy">
-          <text class="component-manager-toolbar-title">组件管理</text>
-          <text class="component-manager-toolbar-hint">管理可安装的 HyperFile 扩展组件</text>
-        </div>
-        <div class="component-manager-source" @click="editComponentProxy">
-          <text class="component-manager-source-label">下载源</text>
-          <text class="component-manager-source-value">{{ componentProxyPrefix || '设置代理前缀' }}</text>
+      <div class="component-settings-shortcut">
+        <div class="icon-btn" @click="switchPage('component-settings')">
+          <image class="material-icon" src="/assets/icons/settings.png" />
         </div>
       </div>
       <div v-if="componentLoading" class="local-status"><text class="empty-text">正在获取组件列表…</text></div>
@@ -397,6 +392,24 @@
       </div>
     </div>
 
+    <div class="page-body component-settings-body" v-else-if="page === 'component-settings'">
+      <div class="component-settings-header">
+        <div class="icon-btn" @click="switchPage('component-manager')">
+          <image class="material-icon" src="/assets/icons/arrow_back.png" />
+        </div>
+        <text class="component-settings-title">组件管理设置</text>
+      </div>
+      <div class="component-settings-card">
+        <text class="section-heading">下载源</text>
+        <text class="setting-description">设置 GitHub Release 下载代理前缀。留空时直接连接 GitHub。</text>
+        <div class="component-settings-value" @click="editComponentProxy">
+          <text>{{ componentProxyPrefix || '未设置（GitHub 直连）' }}</text>
+        </div>
+        <div class="file-operation-button" @click="editComponentProxy"><text class="file-operation-label">修改代理前缀</text></div>
+        <div class="file-operation-button" @click="saveComponentProxy"><text class="file-operation-label">保存设置</text></div>
+      </div>
+    </div>
+
     <div class="page-body about-body" v-else-if="page === 'about'">
       <div class="about-left">
         <div class="about-wordmark" :style="{flexDirection: 'row'}">
@@ -404,6 +417,7 @@
           <text class="about-word-file">File</text>
         </div>
         <text class="about-version">版本 {{ appVersion }}</text>
+        <text class="about-update-status" @click="updateStatus === 'available' ? switchPage('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检查更新…' : (updateStatus === 'available' ? '发现新版本，点击查看' : (updateStatus === 'current' ? '已是最新版本' : (updateStatus === 'error' ? '检查更新失败，点击重试' : '检查更新'))) }}</text>
       </div>
       <div class="about-right-panel">
         <scroller class="about-info-scroll" scroll-y="true" show-scrollbar="false">
@@ -430,6 +444,21 @@
             </div>
           </div>
         </scroller>
+      </div>
+    </div>
+
+    <div class="page-body app-update-body" v-else-if="page === 'app-update'">
+      <div class="app-update-header">
+        <div class="icon-btn" @click="switchPage('about')"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
+        <text class="app-update-title">更新 HyperFile</text>
+      </div>
+      <div class="app-update-card">
+        <text class="section-heading">发现测试版更新</text>
+        <text class="setting-description">当前提交：{{ buildCommit }}</text>
+        <text class="setting-description">最新提交：{{ appUpdateManifest ? appUpdateManifest.commit : '—' }}</text>
+        <text class="setting-description">版本：{{ appUpdateManifest ? appUpdateManifest.version : '—' }}</text>
+        <text class="setting-description">{{ appUpdateStatus }}</text>
+        <div class="primary-action" v-if="!appUpdateInstalling" @click="downloadAndInstallAppUpdate"><text class="primary-action-label">下载并安装</text></div>
       </div>
     </div>
 
@@ -784,7 +813,12 @@ export default {
       componentProxyPrefix: '',
       componentInstalling: false,
       componentInstalled: false,
-      componentDetailTab: 'install'
+      componentDetailTab: 'install',
+      updateStatus: 'idle',
+      appUpdateManifest: null,
+      appUpdateStatus: '',
+      appUpdateChecking: false,
+      appUpdateInstalling: false
     }
   },
   // 首次加载由 Vue created 触发（必火）；页面钩子双保险：
@@ -846,6 +880,8 @@ export default {
       if (next === 'share') this.refreshShare()
       if (next === 'app-manager') this.refreshApps()
       if (next === 'component-manager') this.refreshComponents()
+      if (next === 'component-settings') this.loadComponentSettings()
+      if (next === 'about') this.checkAppUpdate()
     },
     showToast(message) {
       this.toast = message
@@ -1115,6 +1151,70 @@ export default {
     selectComponentRelease(release) {
       this.componentSelected = release
       this.componentDetailTab = 'install'
+    },
+    async loadComponentSettings() {
+      try {
+        const raw = await fs.readFile('/userdisk/HyperFile_Data/components/settings.json')
+        const settings = JSON.parse(String(raw || '{}'))
+        this.componentProxyPrefix = String(settings.proxyPrefix || '')
+      } catch (e) { this.componentProxyPrefix = '' }
+    },
+    async checkAppUpdate() {
+      if (this.appUpdateChecking) return
+      this.appUpdateChecking = true
+      this.updateStatus = 'checking'
+      try {
+        const dir = '/userdisk/HyperFile_Data/updates'
+        await fs.mkdir(dir)
+        const manifestPath = dir + '/release-manifest.json'
+        const caOption = await this.componentCurlCaOption()
+        const url = 'https://github.com/yizigezi/hyperfile/releases/download/DEV-CHANNEL/release-manifest.json'
+        const script = '#!/bin/sh\nset -eu\ncurl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 60 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(manifestPath) + ' ' + this.shellQuote(url) + '\n'
+        await this.runComponentScript(script, 90000)
+        const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
+        if (String(manifest.appid || '') !== HYPERFILE_APP_ID || !manifest.commit) throw new Error('更新清单身份或提交号无效')
+        this.appUpdateManifest = manifest
+        const localCommit = String(this.buildCommit || '').toLowerCase()
+        const remoteCommit = String(manifest.commit || '').toLowerCase()
+        this.updateStatus = localCommit && (remoteCommit === localCommit || remoteCommit.indexOf(localCommit) === 0) ? 'current' : 'available'
+      } catch (e) {
+        this.updateStatus = 'error'
+        this.appUpdateStatus = '检查更新失败：' + (e && e.message ? e.message : e)
+      } finally { this.appUpdateChecking = false }
+    },
+    async downloadAndInstallAppUpdate() {
+      if (this.appUpdateInstalling || !this.appUpdateManifest) return
+      this.appUpdateInstalling = true
+      this.appUpdateStatus = '正在下载并校验…'
+      const dir = '/userdisk/HyperFile_Data/updates'
+      const amrPath = dir + '/HyperFile.amr'
+      const manifestPath = dir + '/release-manifest.json'
+      const sumsPath = dir + '/SHA256SUMS'
+      try {
+        const base = 'https://github.com/yizigezi/hyperfile/releases/download/DEV-CHANNEL/'
+        const urls = [base + 'release-manifest.json', base + 'HyperFile.amr', base + 'SHA256SUMS']
+        const outputs = [manifestPath, amrPath, sumsPath]
+        const caOption = await this.componentCurlCaOption()
+        let script = '#!/bin/sh\nset -eu\n'
+        for (let i = 0; i < urls.length; i++) {
+          const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 300 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
+          const proxied = this.componentAssetUrl(urls[i])
+          if (proxied !== urls[i]) script += 'if ! ' + command + this.shellQuote(proxied) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
+          else script += command + this.shellQuote(urls[i]) + '\n'
+        }
+        script += 'cd ' + this.shellQuote(dir) + '\nsha256sum -c SHA256SUMS\n'
+        await this.runComponentScript(script, 360000)
+        const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
+        if (String(manifest.appid || '') !== HYPERFILE_APP_ID || String(manifest.commit || '') !== String(this.appUpdateManifest.commit || '') || manifest.asset !== 'HyperFile.amr') throw new Error('更新包与清单不匹配')
+        this.appUpdateStatus = '正在启动自更新器…'
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const task = await native.updateAmr(amrPath)
+        this.showToast('HyperFile 自更新已启动')
+        this.showTaskResult(native, task.taskId, 'HyperFile 自更新')
+      } catch (e) {
+        this.appUpdateStatus = '更新失败：' + (e && e.message ? e.message : e)
+        this.showToast(this.appUpdateStatus)
+      } finally { this.appUpdateInstalling = false }
     },
     async editComponentProxy() {
       try {
@@ -1707,6 +1807,13 @@ export default {
 <style lang="less">
 @import '../../styles/material.less';
 .component-manager-body { flex-direction:column; }
+.component-settings-shortcut { height:48px; padding-left:12px; flex-direction:row; align-items:center; }
+.component-settings-body,.app-update-body { flex:1; padding:12px 18px; }
+.component-settings-header,.app-update-header { height:48px; flex-direction:row; align-items:center; }
+.component-settings-title,.app-update-title { margin-left:12px; color:@on-surface; font-size:17px; font-weight:bold; }
+.component-settings-card,.app-update-card { padding:16px; background-color:@surface-container; border-radius:12px; }
+.component-settings-value { margin:12px 0; padding:10px; background-color:@surface; border-radius:8px; color:@on-surface; font-size:12px; }
+.about-update-status { margin-top:8px; color:@primary; font-size:12px; }
 .component-manager-toolbar { min-height:48px; padding:6px 16px; flex-direction:row; align-items:center; justify-content:space-between; background-color:@surface-container-low; }
 .component-manager-toolbar-copy { flex:1; flex-direction:column; }
 .component-manager-toolbar-title { color:@on-surface; font-size:14px; font-weight:bold; }
