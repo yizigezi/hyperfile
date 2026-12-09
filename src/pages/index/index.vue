@@ -723,7 +723,7 @@ export default {
         { name: 'Readex 书架', icon: '/assets/icons/menu_book.png', action: 'shelf' },
         { name: 'HyperMail', icon: '/assets/icons/apps.png', action: 'hypermail', appid: HYPERMAIL_APP_ID },
         { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' },
-        { name: '组件管理', icon: '/assets/icons/package.png', action: 'component-manager' }
+        { name: '组件管理', icon: '/assets/icons/video.png', action: 'component-manager' }
       ],
       installedApps: [],
       selectedManagedApp: null,
@@ -1066,6 +1066,11 @@ export default {
       const prefix = String(this.componentProxyPrefix || '').trim()
       return prefix ? prefix.replace(/\/+$/, '') + '/' + String(url) : url
     },
+    async componentCurlCaOption() {
+      const native = await import('hyperfile_local_ops').then(m => m.default || m)
+      const caPath = await native.ensureCaBundle()
+      return '--cacert ' + this.shellQuote(caPath)
+    },
     async refreshComponents() {
       this.componentLoading = true
       this.componentError = ''
@@ -1080,7 +1085,8 @@ export default {
           this.componentProxyPrefix = String(settings.proxyPrefix || '')
         } catch (e) { this.componentProxyPrefix = '' }
         const registryUrl = 'https://raw.githubusercontent.com/yizigezi/hyperfile/feature/component-ecosystem/components/registry.json'
-        const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(registryPath) + ' '
+        const caOption = await this.componentCurlCaOption()
+        const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(registryPath) + ' '
         const primary = this.componentAssetUrl(registryUrl)
         let script = '#!/bin/sh\nset -eu\n'
         if (primary !== registryUrl) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(registryUrl) + '\nfi\n'
@@ -1145,10 +1151,11 @@ export default {
         const sumsPath = dir + '/SHA256SUMS'
         const urls = [manifest.browser_download_url, amr.browser_download_url, sums.browser_download_url]
         const outputs = [manifestPath, amrPath, sumsPath]
+        const caOption = await this.componentCurlCaOption()
         let script = '#!/bin/sh\nset -eu\n'
         for (let i = 0; i < urls.length; i++) {
           const primary = this.componentAssetUrl(urls[i])
-          const command = 'curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
+          const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
           if (primary !== urls[i]) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
           else script += command + this.shellQuote(urls[i]) + '\n'
         }
