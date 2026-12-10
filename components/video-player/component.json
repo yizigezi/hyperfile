@@ -11,7 +11,6 @@
     "armv7hf"
   ],
   "runtime": "falcon-quickjs",
-  "channel": "stable,dev",
   "entry": "video-player",
   "package": {
     "type": "amr",
