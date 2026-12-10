@@ -7,6 +7,7 @@
       </div>
       <text v-if="settingsOpen" class="component-title">设置</text>
       <div v-if="!settingsOpen" class="component-refresh" @click="refresh"><text>刷新</text></div>
+      <div class="component-notification" @click="openNotifications"><image class="component-settings-icon" src="/assets/icons/history.png" /></div>
     </div>
 
     <div v-if="settingsOpen" class="component-settings-panel">
@@ -56,6 +57,7 @@
 <script>
 import { fs } from '../../utils/FileSystem/FileSystem.js'
 import { beginTextEdit } from '../../utils/FalconTextInput.js'
+import { addNotification, updateNotification, completeNotification } from '../../utils/Notifications.js'
 
 const APP_ID = '8026111800000010'
 const COMPONENT_ID = 'hyperfile.video-player'
@@ -211,6 +213,7 @@ export default {
       return prefix.replace(/\/+$/, '') + '/' + String(url)
     },
     async installRelease(release) {
+      let noticeId = null
       if (!release || this.installingId) return
       const assets = release.assets || []
       const findAsset = name => assets.find(asset => asset.name === name)
@@ -225,24 +228,25 @@ export default {
       this.error = ''
       this.status = '正在下载组件及校验文件…'
       try {
+        noticeId = await addNotification({ title: '安装视频播放器组件', message: '正在准备下载…', progress: 5 })
         const amrPath = DATA_DIR + '/HyperVideoPlayer.amr'
         const manifestPath = DATA_DIR + '/release-manifest.json'
         const sumsPath = DATA_DIR + '/SHA256SUMS'
         const urls = [manifestAsset.browser_download_url, amr.browser_download_url, sums.browser_download_url]
         const outputs = [manifestPath, amrPath, sumsPath]
         const caOption = await this.getCurlCaOption()
-        let script = '#!/bin/sh\nset -eu\n'
         for (let i = 0; i < urls.length; i++) {
+          await updateNotification(noticeId, { message: '正在下载 ' + ['release-manifest.json', 'HyperVideoPlayer.amr', 'SHA256SUMS'][i] + '（' + (i + 1) + '/3）', progress: 8 + i * 22 })
           const primary = this.assetUrl(urls[i])
           const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
-          if (primary !== urls[i]) {
-            script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
-          } else {
-            script += command + this.shellQuote(urls[i]) + '\n'
-          }
+          let script = '#!/bin/sh\\nset -eu\\n'
+          if (primary !== urls[i]) script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(urls[i]) + '\\nfi\\n'
+          else script += command + this.shellQuote(urls[i]) + '\\n'
+          await this.runScript(script, 210000)
+          await updateNotification(noticeId, { progress: 12 + (i + 1) * 22 })
         }
-        script += 'cd ' + this.shellQuote(DATA_DIR) + '\nsha256sum -c SHA256SUMS\n'
-        await this.runScript(script, 300000)
+        await updateNotification(noticeId, { message: '下载完成，正在校验 SHA256…', progress: 82 })
+        await this.runScript('#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(DATA_DIR) + '\\nsha256sum -c SHA256SUMS\\n', 90000)
 
         const manifestRaw = await fs.readFile(manifestPath)
         const manifest = JSON.parse(String(manifestRaw || '{}'))
@@ -253,14 +257,17 @@ export default {
             !Array.isArray(manifest.architecture) || manifest.architecture.indexOf('armv7hf') < 0) {
           throw new Error('组件不适用于当前设备')
         }
+        await updateNotification(noticeId, { message: '校验通过，正在调用系统安装器…', progress: 92 })
         this.status = '校验通过，正在调用系统安装器…'
         const native = await this.getNative()
         const task = await native.installAmr(amrPath)
         await this.waitTask(native, task.taskId, 300000)
         this.installed = true
+        await completeNotification(noticeId, '视频播放器组件安装完成')
         this.showStatus('组件安装完成')
       } catch (e) {
         this.error = '安装失败：' + (e && e.message ? e.message : e)
+        if (noticeId) await completeNotification(noticeId, this.error, true)
       } finally {
         this.installingId = null
       }
@@ -284,6 +291,7 @@ export default {
       if (!value) return '发布时间未知'
       return String(value).replace('T', ' ').replace('Z', ' UTC')
     },
+    openNotifications() { $falcon.navTo('notifications') },
     goBack() {
       this.$page.finish()
     }
@@ -305,6 +313,7 @@ export default {
 .component-channel-option-active { background-color:@primary-container; }
 .component-channel-option-active text { color:@on-primary-container; font-weight:bold; }
 .component-title { flex:1; color:@on-surface; font-size:19px; font-weight:bold; }
+.component-notification { width:42px; height:40px; margin-left:8px; align-items:center; justify-content:center; }
 .component-refresh { width:64px; height:40px; align-items:center; justify-content:center; background-color:@surface-container; border-radius:20px; }
 .component-refresh text { color:@on-surface; font-size:13px; }
 .component-toolbar { padding:10px 18px 12px; background-color:@surface-container-low; }
