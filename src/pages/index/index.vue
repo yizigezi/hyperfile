@@ -405,7 +405,7 @@
       </div>
       <div v-if="appStoreLoading" class="local-status"><text class="empty-text">正在读取应用源…</text></div>
       <div v-else-if="appStoreError" class="local-status"><text class="error-text">{{ appStoreError }}</text></div>
-      <div v-else-if="appStoreEntries.length === 0" class="local-status"><text class="empty-text">当前频道暂无可用应用</text></div>
+      <div v-else-if="appStoreEntries.length === 0" class="local-status"><text class="empty-text">{{ appStoreStatus || '当前频道暂无可用应用' }}</text></div>
       <div v-else class="local-browser">
         <scroller class="local-shelf" :style="{flexDirection: 'row'}" scroll-direction="horizontal" show-scrollbar="false">
           <div :class="appStoreSelected && appStoreSelected.key === app.key ? 'local-file-card local-file-card-selected' : 'local-file-card'" v-for="app in appStoreEntries" :key="app.key" @click="selectStoreApp(app)">
