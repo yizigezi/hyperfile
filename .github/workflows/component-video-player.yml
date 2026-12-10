@@ -57,30 +57,39 @@ jobs:
         working-directory: components/video-player
         run: npm run build:prod
 
-      - name: Prepare immutable beta release assets
+      - name: Prepare channel release assets
         if: github.event_name != 'pull_request'
         working-directory: components/video-player
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          mapfile -t packages < <(find . -maxdepth 1 -type f -name '*.amr' -printf '%f\n')
+          if [ "$GITHUB_REF_NAME" = "master" ]; then
+            CHANNEL="stable"
+            TAG="VIDEO-PLAYER-STABLE"
+          else
+            CHANNEL="dev"
+            TAG="VIDEO-PLAYER-DEV"
+          fi
+          mapfile -t packages < <(find . -maxdepth 1 -type f -name '*.amr' -printf '%f\\n')
           if [ "${#packages[@]}" -ne 1 ]; then
             echo "Expected exactly one AMR, found ${#packages[@]}" >&2
-            printf '%s\n' "${packages[@]}"
+            printf '%s\\n' "${packages[@]}"
             exit 1
           fi
           mv "${packages[0]}" HyperVideoPlayer.amr
           sha256sum HyperVideoPlayer.amr > SHA256SUMS
-          node - <<'NODE'
+          CHANNEL="$CHANNEL" node - <<'NODE'
           const fs = require('fs')
           const component = require('./component.json')
           const pkg = require('./package.json')
           const manifest = {
             ...component,
-            version: pkg.version + '-beta.' + process.env.GITHUB_RUN_NUMBER,
-            channel: 'beta',
+            version: pkg.version + (process.env.CHANNEL === 'dev' ? '-dev' : ''),
+            channel: process.env.CHANNEL,
             build: {
               commit: process.env.GITHUB_SHA,
-              runId: process.env.GITHUB_RUN_ID,
               builtAt: new Date().toISOString()
             },
             package: {
@@ -89,12 +98,10 @@ jobs:
               sha256File: 'SHA256SUMS'
             }
           }
-          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
+          fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\\n')
           NODE
-        env:
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_SHA: ${{ github.sha }}
+          echo "$CHANNEL" > .release-channel
+          echo "$TAG" > .release-tag
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -107,40 +114,61 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish GitHub beta release
+      - name: Publish rolling channel release
         if: github.event_name != 'pull_request'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: video-player-v0.1.0-beta.${{ github.run_number }}
-          name: Video Player v0.1.0-beta.${{ github.run_number }}
-          prerelease: true
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          files: |
-            components/video-player/HyperVideoPlayer.amr
-            components/video-player/release-manifest.json
-            components/video-player/SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        working-directory: components/video-player
+        run: |
+          set -euo pipefail
+          CHANNEL="$(cat .release-channel)"
+          TAG="$(cat .release-tag)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG" --force
+          if [ "$CHANNEL" = "dev" ]; then
+            gh release create "$TAG" HyperVideoPlayer.amr release-manifest.json SHA256SUMS \
+              --target "$GITHUB_SHA" --prerelease --title "$TAG" \
+              --notes "Rolling development channel build. Commit: $GITHUB_SHA"
+          else
+            gh release create "$TAG" HyperVideoPlayer.amr release-manifest.json SHA256SUMS \
+              --target "$GITHUB_SHA" --title "$TAG" \
+              --notes "Rolling stable channel build. Commit: $GITHUB_SHA"
+          fi
 
       - name: Update component registry
         if: github.event_name != 'pull_request'
         env:
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           node - <<'NODE'
           const fs = require('fs')
           const registry = JSON.parse(fs.readFileSync('components/registry.json', 'utf8'))
           const component = registry.components.find(item => item.id === 'hyperfile.video-player')
           if (!component) throw new Error('video player missing from registry')
-          component.latestBetaTag = 'video-player-v0.1.0-beta.' + process.env.GITHUB_RUN_NUMBER
-          component.latestBetaCommit = process.env.GITHUB_SHA
+          const channel = process.env.GITHUB_REF_NAME === 'master' ? 'stable' : 'dev'
+          if (channel === 'stable') {
+            component.latestStableTag = 'VIDEO-PLAYER-STABLE'
+            component.latestStableCommit = process.env.GITHUB_SHA
+          } else {
+            component.latestDevTag = 'VIDEO-PLAYER-DEV'
+            component.latestDevCommit = process.env.GITHUB_SHA
+          }
+          component.channels = ['stable', 'dev']
           component.updatedAt = new Date().toISOString()
-          fs.writeFileSync('components/registry.json', JSON.stringify(registry, null, 2) + '\n')
+          fs.writeFileSync('components/registry.json', JSON.stringify(registry, null, 2) + '\\n')
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add components/registry.json
           git diff --cached --quiet && exit 0
-          git commit -m "chore: update component registry [skip ci]"
+          git commit -m "chore: update component channel registry [skip ci]"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
