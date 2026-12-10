@@ -51,7 +51,7 @@
       <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="refreshComponents">
         <image class="material-icon" src="/assets/icons/refresh.png" />
       </div>
-      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="switchPage('component-settings')">
+      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="$falcon.navTo('component-settings')">
         <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
       <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="switchPage('apps')">
@@ -60,8 +60,8 @@
       <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="refreshAppStore">
         <image class="material-icon" src="/assets/icons/refresh.png" />
       </div>
-      <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="switchPage('app-store-settings')">
-        <image class="material-icon" src="/assets/icons/settings.png" />
+      <div class="icon-btn gap-left" v-if="page !== 'welcome'" @click="openNotifications">
+        <image class="material-icon" src="/assets/icons/history.png" />
       </div>
     </div>
 
@@ -451,41 +451,9 @@
       </div>
     </div>
 
-    <div class="page-body component-settings-body" v-else-if="page === 'component-settings'">
-      <div class="component-settings-header">
-        <div class="icon-btn" @click="switchPage('component-manager')">
-          <image class="material-icon" src="/assets/icons/arrow_back.png" />
-        </div>
-        <text class="component-settings-title">组件管理设置</text>
-      </div>
-      <div class="component-settings-card">
-        <text class="section-heading">下载源</text>
-        <text class="setting-description">设置 GitHub Release 下载代理前缀。留空时直接连接 GitHub。</text>
-        <div class="component-settings-value" @click="editComponentProxy">
-          <text>{{ componentProxyPrefix || '未设置（GitHub 直连）' }}</text>
-        </div>
-        <div class="file-operation-button" @click="editComponentProxy"><text class="file-operation-label">修改代理前缀</text></div>
-        <div class="file-operation-button" @click="saveComponentProxy"><text class="file-operation-label">保存设置</text></div>
-      </div>
-    </div>
 
-    <div class="page-body component-settings-body" v-else-if="page === 'app-store-settings'">
-      <div class="component-settings-header">
-        <div class="icon-btn" @click="switchPage('app-store')">
-          <image class="material-icon" src="/assets/icons/arrow_back.png" />
-        </div>
-        <text class="component-settings-title">应用源设置</text>
-      </div>
-      <div class="component-settings-card">
-        <text class="section-heading">应用版本通道</text>
-        <text class="setting-description">选择应用源显示的版本。普通应用按索引版本提供，测试应用按 GitHub Pre-release 提供。</text>
-        <text class="about-channel-label">当前通道：{{ appStoreChannel === 'dev' ? '测试版' : '稳定版' }}</text>
-        <div class="about-channel-switch">
-          <div :class="appStoreChannel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setAppStoreChannel('stable')"><text>稳定版</text></div>
-          <div :class="appStoreChannel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setAppStoreChannel('dev')"><text>测试版</text></div>
-        </div>
-      </div>
-    </div>
+
+
 
     <div class="page-body about-body" v-else-if="page === 'about'">
       <div class="about-left">
@@ -494,7 +462,7 @@
           <text class="about-word-file">Apps</text>
         </div>
         <text class="about-version">版本 {{ appVersion }}</text>
-        <text class="about-update-status" @click="updateStatus === 'available' || updateStatus === 'current' ? switchPage('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现新版本，点击查看详情' : (updateStatus === 'current' ? '已是最新版本，查看更新信息' : (updateStatus === 'error' ? '检测更新失败，点击重试' : '点击检查更新'))) }}</text>
+        <text class="about-update-status" @click="updateStatus === 'available' || updateStatus === 'current' ? $falcon.navTo('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现新版本，点击查看详情' : (updateStatus === 'current' ? '已是最新版本，查看更新信息' : (updateStatus === 'error' ? '检测更新失败，点击重试' : '点击检查更新'))) }}</text>
       </div>
       <div class="about-right-panel">
         <scroller class="about-info-scroll" scroll-y="true" show-scrollbar="false">
@@ -524,47 +492,9 @@
       </div>
     </div>
 
-    <div class="page-body app-update-body" v-else-if="page === 'app-update'">
-      <div class="app-update-header">
-        <div class="icon-btn" @click="switchPage('about')"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
-        <text class="app-update-title">HyperApps 更新</text>
-        <div class="top-spacer"></div>
-        <div class="icon-btn" @click="switchPage('app-update-settings')"><image class="material-icon" src="/assets/icons/settings.png" /></div>
-      </div>
-      <scroller class="app-update-scroll" scroll-y="true" show-scrollbar="false">
-        <div class="app-update-card">
-          <text class="section-heading">{{ appUpdateManifest ? (appUpdateManifest.name || 'HyperApps') + ' · ' + (appUpdateManifest.version || '未知版本') : '更新信息' }}</text>
-          <text class="app-update-state">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现可用更新' : (updateStatus === 'current' ? '当前已是最新版本' : (updateStatus === 'error' ? '更新检测失败' : '尚未检测'))) }}</text>
-          <text class="setting-description">更新频道：{{ updateChannel === 'dev' ? '开发版（DEV）' : '稳定版（STABLE）' }}</text>
-          <text class="setting-description">当前版本：{{ appVersion }}</text>
-          <text class="setting-description">当前提交：{{ buildCommit }}</text>
-          <text class="setting-description">Release 版本：{{ appUpdateManifest ? appUpdateManifest.version : '—' }}</text>
-          <text class="setting-description">Release 提交：{{ appUpdateManifest ? appUpdateManifest.commit : '—' }}</text>
-          <text class="setting-description">来源分支：{{ appUpdateManifest ? appUpdateManifest.branch : '—' }}</text>
-          <text class="setting-description">构建时间：{{ appUpdateManifest ? appUpdateManifest.builtAt : '—' }}</text>
-          <text class="setting-description">安装包：{{ appUpdateManifest ? appUpdateManifest.asset : 'HyperFile.amr' }}</text>
-          <text class="setting-description">{{ appUpdateStatus || 'Release 信息来自当前更新频道的发布清单。' }}</text>
-          <div class="primary-action" v-if="updateStatus === 'available' && !appUpdateInstalling" @click="downloadAndInstallAppUpdate"><text class="primary-action-label">下载并安装</text></div>
-          <div class="file-operation-button" v-else-if="updateStatus === 'error' || updateStatus === 'idle'" @click="checkAppUpdate"><text class="file-operation-label">重新检查</text></div>
-        </div>
-      </scroller>
-    </div>
 
-    <div class="page-body component-settings-body" v-else-if="page === 'app-update-settings'">
-      <div class="component-settings-header">
-        <div class="icon-btn" @click="switchPage('app-update')"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
-        <text class="component-settings-title">更新设置</text>
-      </div>
-      <div class="component-settings-card">
-        <text class="section-heading">更新频道</text>
-        <text class="setting-description">选择 HyperApps 接收更新的 Release 频道。稳定版跟随 master，开发版跟随 feature/component-ecosystem。</text>
-        <text class="about-channel-label">当前频道：{{ updateChannel === 'dev' ? '开发版' : '稳定版' }}</text>
-        <div class="about-channel-switch">
-          <div :class="updateChannel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('stable')"><text>稳定版</text></div>
-          <div :class="updateChannel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('dev')"><text>开发版</text></div>
-        </div>
-      </div>
-    </div>
+
+
 
     <div class="toast" v-if="toast">
       <text class="toast-text">{{ toast }}</text>
@@ -754,6 +684,7 @@ import { setReaderTarget, getReaderSettings, loadReaderSettings } from '../../ut
 import { addBook } from '../../utils/Bookshelf.js'
 import BuildInfo from '../../utils/BuildInfo.js'
 import { beginTextEdit } from '../../utils/FalconTextInput.js'
+import { addNotification, updateNotification, completeNotification } from '../../utils/Notifications.js'
 const HYPERFILE_APP_ID = '8026111800000002'
 const HYPERMAIL_APP_ID = '8026111800000003'
 const MINIAPP_PACKAGE_DIR = '/userdisk/miniapp/data/mini_app/pkg'
@@ -1016,7 +947,10 @@ export default {
       this.page = 'local'
       this.refreshLocal()
     },
+    openNotifications() { $falcon.navTo('notifications') },
     switchPage(next) {
+      const routePages = { 'component-settings': 'component-settings', 'app-store-settings': 'app-store-settings', 'app-update': 'app-update', 'app-update-settings': 'app-update-settings' }
+      if (routePages[next]) { $falcon.navTo(routePages[next]); return }
       this.page = next
       if (next === 'local') this.refreshLocal()
       if (next === 'share') this.refreshShare()
@@ -1376,6 +1310,7 @@ export default {
       }
     },
     async installStoreApp() {
+      let noticeId = null
       const app = this.appStoreSelected
       if (!app || this.appStoreInstalling) return
       this.appStoreInstalling = true
@@ -1383,12 +1318,15 @@ export default {
       this.appStoreStatus = '正在准备下载…'
       const dir = '/userdisk/HyperFile_Data/apps'
       try {
+        noticeId = await addNotification({ title: '安装应用：' + (app.name || app.id), message: '正在准备下载…', progress: 3 })
         const native = await import('hyperfile_local_ops').then(m => m.default || m)
         const safeName = String(app.id || 'app').replace(/[^a-zA-Z0-9._-]/g, '_')
         const localPath = dir + '/' + safeName + '-' + String(app.version || 'latest').replace(/[^a-zA-Z0-9._-]/g, '_') + '.amr'
         if (app.sourceType === 'index') {
           if (!app.packageUrl || !app.sha256 || !(app.size > 0) || !/^[0-9]{16}$/.test(app.appid)) throw new Error('应用索引元数据不完整')
+          await updateNotification(noticeId, { message: '正在下载应用安装包…', progress: 15 })
           await this.appStoreFetchFile(app.packageUrl, localPath, 180)
+          await updateNotification(noticeId, { message: '下载完成，正在校验大小与 SHA256…', progress: 58 })
           const fileName = localPath.slice(localPath.lastIndexOf('/') + 1)
           const script = '#!/bin/sh\nset -eu\ncd ' + this.shellQuote(dir) + '\n' +
             'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\n' +
@@ -1401,8 +1339,11 @@ export default {
         } else {
           const manifestPath = dir + '/release-manifest.json'
           const checksumPath = dir + '/SHA256SUMS'
+          await updateNotification(noticeId, { message: '正在下载 Release 清单…', progress: 10 })
           await this.appStoreFetchFile(app.manifestUrl, manifestPath, 90)
+          await updateNotification(noticeId, { message: '正在下载校验文件…', progress: 25 })
           await this.appStoreFetchFile(app.checksumUrl, checksumPath, 90)
+          await updateNotification(noticeId, { message: '正在检查 Release 清单…', progress: 40 })
           const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
           if (manifest.schemaVersion !== 1 || manifest.id !== app.id || String(manifest.appid || '') !== '8026111800000001' ||
               manifest.tag !== app.version || manifest.channel !== this.appStoreChannel ||
@@ -1412,7 +1353,9 @@ export default {
           const assetUrl = app.packageUrl
           const packageName = String(manifest.package)
           if (packageName !== app.packageName) throw new Error('Release 安装包名称与清单不一致')
+          await updateNotification(noticeId, { message: '正在下载应用安装包…', progress: 48 })
           await this.appStoreFetchFile(assetUrl, localPath, 180)
+          await updateNotification(noticeId, { message: '下载完成，正在校验大小与 SHA256…', progress: 65 })
           const fileName = localPath.slice(localPath.lastIndexOf('/') + 1)
           const script = '#!/bin/sh\nset -eu\ncd ' + this.shellQuote(dir) + '\n' +
             'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\n' +
@@ -1425,6 +1368,7 @@ export default {
           if (packageInfo.version && String(packageInfo.version) !== String(manifest.version)) throw new Error('AMR 内部版本与 Release 清单不一致')
           app.appid = String(manifest.appid)
         }
+        await updateNotification(noticeId, { message: '校验通过，正在调用系统安装器…', progress: 85 })
         this.appStoreStatus = '校验通过，正在调用系统安装器…'
         const task = await native.installAmr(localPath)
         const deadline = Date.now() + 300000
@@ -1433,6 +1377,7 @@ export default {
           if (!result.running) {
             if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
             this.appStoreStatus = '安装完成'
+            await completeNotification(noticeId, '应用安装完成')
             this.showToast(app.name + ' 安装完成')
             await this.refreshApps()
             await this.refreshAppStore()
@@ -1443,6 +1388,7 @@ export default {
         throw new Error('安装任务超时')
       } catch (e) {
         this.appStoreError = '安装失败：' + (e && e.message ? e.message : e)
+        if (noticeId) await completeNotification(noticeId, this.appStoreError, true)
       } finally {
         this.appStoreInstalling = false
       }
@@ -1615,6 +1561,7 @@ export default {
       } catch (e) { this.componentError = '保存下载源失败：' + (e && e.message ? e.message : e) }
     },
     async installSelectedComponent() {
+      let noticeId = null
       const release = this.componentSelected
       if (!release || this.componentInstalling) return
       const assets = release.assets || []
@@ -1627,6 +1574,7 @@ export default {
       this.componentError = ''
       this.componentStatus = '正在下载组件及校验文件…'
       try {
+        noticeId = await addNotification({ title: '安装视频播放器组件', message: '正在下载组件文件…', progress: 5 })
         const dir = '/userdisk/HyperFile_Data/components'
         const amrPath = dir + '/HyperVideoPlayer.amr'
         const manifestPath = dir + '/release-manifest.json'
@@ -1636,6 +1584,7 @@ export default {
         const caOption = await this.componentCurlCaOption()
         let script = '#!/bin/sh\nset -eu\n'
         for (let i = 0; i < urls.length; i++) {
+          await updateNotification(noticeId, { message: '正在下载 ' + ['release-manifest.json', 'HyperVideoPlayer.amr', 'SHA256SUMS'][i] + '（' + (i + 1) + '/3）', progress: 10 + i * 22 })
           const primary = this.componentAssetUrl(urls[i])
           const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
           if (primary !== urls[i]) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
@@ -1643,9 +1592,11 @@ export default {
         }
         script += 'cd ' + this.shellQuote(dir) + '\nsha256sum -c SHA256SUMS\n'
         await this.runComponentScript(script, 300000)
+        await updateNotification(noticeId, { message: '下载完成，正在校验 SHA256 和设备信息…', progress: 78 })
         const details = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
         if (details.id !== 'hyperfile.video-player' || String(details.appId) !== '8026111800000010' || details.channel !== this.updateChannel) throw new Error('组件身份或更新通道不匹配，已拒绝安装')
         if (!Array.isArray(details.platform) || details.platform.indexOf('youdao-x5') < 0 || !Array.isArray(details.architecture) || details.architecture.indexOf('armv7hf') < 0) throw new Error('组件不适用于当前设备')
+        await updateNotification(noticeId, { message: '校验通过，正在调用系统安装器…', progress: 90 })
         this.componentStatus = '校验通过，正在调用系统安装器…'
         const native = await import('hyperfile_local_ops').then(m => m.default || m)
         const task = await native.installAmr(amrPath)
@@ -1656,6 +1607,7 @@ export default {
             if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
             this.componentInstalled = true
             this.componentStatus = '组件安装完成'
+            await completeNotification(noticeId, '视频播放器组件安装完成')
             this.showToast('视频播放器组件安装完成')
             return
           }
@@ -1664,6 +1616,7 @@ export default {
         throw new Error('系统安装任务超时')
       } catch (e) {
         this.componentError = '安装失败：' + (e && e.message ? e.message : e)
+        if (noticeId) await completeNotification(noticeId, this.componentError, true)
         this.componentStatus = ''
       } finally { this.componentInstalling = false }
     },
