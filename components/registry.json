@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08",
+  "generatedAt": "2026-12-10",
   "repository": "yizigezi/hyperfile",
   "releasesApi": "https://api.github.com/repos/yizigezi/hyperfile/releases?per_page=100",
   "components": [
@@ -17,12 +17,14 @@
         "armv7hf"
       ],
       "channels": [
-        "beta"
+        "stable",
+        "dev"
       ],
-      "releaseTagPrefix": "video-player-v",
-      "latestBetaTag": "video-player-v0.1.0-beta.10",
-      "latestBetaCommit": "9aba3f92932455be69cfdb1ee2857fa3b5525cf4",
-      "updatedAt": "2026-12-09T10:08:26.179Z"
+      "updatedAt": "2026-12-09T10:08:26.179Z",
+      "latestStableTag": null,
+      "latestStableCommit": null,
+      "latestDevTag": "VIDEO-PLAYER-DEV",
+      "latestDevCommit": null
     }
   ]
 }
