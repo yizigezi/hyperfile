@@ -80,7 +80,7 @@ export default {
       const command = 'curl --cacert ' + this.shellQuote(ca) + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time ' + timeout + ' --proto "=https" --tlsv1.2 --output ' + this.shellQuote(output) + ' '
       const primary = this.assetUrl(url)
       let script = '#!/bin/sh\nset -eu\n'
-      if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(url) + '\nfi\n'
+      if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(url) + '\nfi\n'
       else script += command + this.shellQuote(url) + '\n'
       await this.runScript(script, timeout * 1000 + 30000)
     },
@@ -133,7 +133,6 @@ export default {
         await completeNotification(notice, '自更新器已启动')
         this.message = '更新器已启动，应用将在更新完成后重新启动。'
         this.status = 'current'
-        this.$page.setTimeout(() => {}, 1)
       } catch (e) {
         this.message = '更新失败：' + (e && e.message ? e.message : e)
         this.status = 'error'
