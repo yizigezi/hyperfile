@@ -1322,6 +1322,9 @@ export default {
             '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(app.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\n' +
             'echo ' + this.shellQuote(app.sha256 + '  ' + fileName) + ' | sha256sum -c -\n'
           await this.runComponentScript(script, 180000)
+          const packageInfo = await native.amrInfo(localPath)
+          if (!packageInfo || String(packageInfo.appid || '') !== app.appid) throw new Error('AMR 内部 App ID 与应用索引不一致')
+          if (packageInfo.version && String(packageInfo.version) !== String(app.version)) throw new Error('AMR 内部版本与应用索引不一致')
         } else {
           const manifestPath = dir + '/release-manifest.json'
           const checksumPath = dir + '/SHA256SUMS'
@@ -1344,6 +1347,9 @@ export default {
             'grep -F ' + this.shellQuote(manifest.sha256 + '  ' + packageName) + ' ' + this.shellQuote(checksumPath) + ' >/dev/null || { echo "校验文件与清单不匹配"; exit 1; }\n' +
             'echo ' + this.shellQuote(manifest.sha256 + '  ' + fileName) + ' | sha256sum -c -\n'
           await this.runComponentScript(script, 180000)
+          const packageInfo = await native.amrInfo(localPath)
+          if (!packageInfo || String(packageInfo.appid || '') !== String(manifest.appid)) throw new Error('AMR 内部 App ID 与 Release 清单不一致')
+          if (packageInfo.version && String(packageInfo.version) !== String(manifest.version)) throw new Error('AMR 内部版本与 Release 清单不一致')
           app.appid = String(manifest.appid)
         }
         this.appStoreStatus = '校验通过，正在调用系统安装器…'
