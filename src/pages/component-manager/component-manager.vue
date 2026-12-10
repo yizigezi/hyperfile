@@ -10,6 +10,11 @@
     </div>
 
     <div v-if="settingsOpen" class="component-settings-panel">
+      <text class="component-channel-label">更新通道</text>
+      <div class="component-channel-switch">
+        <div :class="updateChannel === 'stable' ? 'component-channel-option component-channel-option-active' : 'component-channel-option'" @click="setUpdateChannel('stable')"><text>稳定版</text></div>
+        <div :class="updateChannel === 'dev' ? 'component-channel-option component-channel-option-active' : 'component-channel-option'" @click="setUpdateChannel('dev')"><text>开发版</text></div>
+      </div>
       <text class="component-channel-label">下载源</text>
       <text class="component-channel-hint">设置 GitHub Release 下载代理前缀，留空时直接连接 GitHub。</text>
       <div class="component-source-input" @click="editProxy"><text class="component-source-value">{{ proxyPrefix || '未设置（GitHub 直连）' }}</text></div>
@@ -71,7 +76,8 @@ export default {
       status: '',
       proxyPrefix: '',
       installingId: null,
-      settingsOpen: false
+      settingsOpen: false,
+      updateChannel: 'stable'
     }
   },
   methods: {
@@ -91,6 +97,20 @@ export default {
       } catch (e) {
         this.proxyPrefix = ''
       }
+      try {
+        const raw = await fs.readFile('/userdisk/HyperFile_Data/update-settings.json')
+        const settings = JSON.parse(String(raw || '{}'))
+        this.updateChannel = settings.channel === 'dev' ? 'dev' : 'stable'
+      } catch (e) { this.updateChannel = 'stable' }
+    },
+    async setUpdateChannel(channel) {
+      this.updateChannel = channel === 'dev' ? 'dev' : 'stable'
+      try {
+        await fs.mkdir('/userdisk/HyperFile_Data')
+        await fs.writeFile('/userdisk/HyperFile_Data/update-settings.json', JSON.stringify({ channel: this.updateChannel }))
+        await this.refresh()
+        this.showStatus('已切换到' + (this.updateChannel === 'dev' ? '开发版' : '稳定版') + '通道')
+      } catch (e) { this.error = '保存更新通道失败：' + (e && e.message ? e.message : e) }
     },
     async editProxy() {
       try {
@@ -157,17 +177,18 @@ export default {
       this.loading = true
       this.error = ''
       try {
-        await this.fetchFile(REGISTRY_URL, REGISTRY_FILE)
+        const registryUrl = 'https://raw.githubusercontent.com/yizigezi/hyperfile/' + (this.updateChannel === 'dev' ? 'feature/component-ecosystem' : 'master') + '/components/registry.json'
+        await this.fetchFile(registryUrl, REGISTRY_FILE)
         const raw = await fs.readFile(REGISTRY_FILE)
         const registry = JSON.parse(String(raw || '{}'))
         const component = Array.isArray(registry.components)
           ? registry.components.find(item => item.id === COMPONENT_ID)
           : null
-        const tag = component && component.latestBetaTag
+        const tag = component && (this.updateChannel === 'dev' ? component.latestDevTag : component.latestStableTag)
         this.releases = tag ? [{
           id: tag,
           tag_name: tag,
-          name: '测试版 · ' + tag,
+          name: (this.updateChannel === 'dev' ? '开发版 · ' : '稳定版 · ') + tag,
           prerelease: true,
           published_at: component.updatedAt || '',
           assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
@@ -178,7 +199,7 @@ export default {
         const native = await this.getNative()
         const apps = await native.listApps()
         this.installed = Array.isArray(apps) && apps.some(app => String(app.appid || app.appId || '') === APP_ID)
-        if (!this.releases.length) this.status = 'Release 列表已更新，当前没有匹配的测试版'
+        if (!this.releases.length) this.status = '当前通道没有可用的视频播放器组件'
       } catch (e) {
         this.error = '读取组件列表失败：' + (e && e.message ? e.message : e)
       } finally {
@@ -279,6 +300,11 @@ export default {
 .component-back { width:48px; height:42px; justify-content:center; }
 .component-back text { color:@on-surface; font-size:15px; }
 .component-settings-icon { width:24px; height:24px; }\n.component-settings-panel { flex:1; padding:16px 18px; }
+.component-channel-switch { margin:8px 0 16px; flex-direction:row; }
+.component-channel-option { min-width:70px; height:32px; margin-right:8px; padding:0 12px; align-items:center; justify-content:center; border-radius:16px; background-color:@surface-container; }
+.component-channel-option text { color:@on-surface-variant; font-size:12px; }
+.component-channel-option-active { background-color:@primary-container; }
+.component-channel-option-active text { color:@on-primary-container; font-weight:bold; }
 .component-title { flex:1; color:@on-surface; font-size:19px; font-weight:bold; }
 .component-refresh { width:64px; height:40px; align-items:center; justify-content:center; background-color:@surface-container; border-radius:20px; }
 .component-refresh text { color:@on-surface; font-size:13px; }
