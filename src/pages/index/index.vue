@@ -892,6 +892,8 @@ export default {
   methods: {
     onShow() {
       this.initializePage()
+      if (this.page === 'app-store') this.refreshAppStore()
+      if (this.page === 'component-manager') this.refreshComponents()
     },
     onHide() {
       if (this.lastPathRestored) this.saveLastPath()
