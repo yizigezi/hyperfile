@@ -1,4 +1,4 @@
-name: Build HyperFile
+name: Build HyperApps
 
 on:
   push:
@@ -104,7 +104,7 @@ jobs:
           const pkg = require('./package.json')
           const manifest = {
             appid: pkg.appid,
-            name: 'HyperFile',
+            name: 'HyperApps',
             version: pkg.version,
             channel: process.env.CHANNEL,
             commit: process.env.GITHUB_SHA,
@@ -121,4 +121,4 @@ jobs:
           git push origin "refs/tags/$TAG" --force
           gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
             --target "$GITHUB_SHA" $PRERELEASE_FLAG --title "$TAG" \
-            --notes "Rolling $CHANNEL channel build for HyperFile. Commit: $GITHUB_SHA"
+            --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA"
