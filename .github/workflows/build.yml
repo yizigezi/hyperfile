@@ -79,12 +79,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish rolling DEV-CHANNEL release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/component-ecosystem'
+      - name: Publish rolling channel release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/component-ecosystem')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_REF_NAME" = "master" ]; then
+            CHANNEL="stable"
+            TAG="STABLE-CHANNEL"
+            PRERELEASE_FLAG=""
+          else
+            CHANNEL="dev"
+            TAG="DEV-CHANNEL"
+            PRERELEASE_FLAG="--prerelease"
+          fi
           AMR_FILE="$(find . -maxdepth 1 -type f -name '*.amr' -print -quit)"
           test -n "$AMR_FILE"
           cp "$AMR_FILE" HyperFile.amr
@@ -96,6 +105,7 @@ jobs:
             appid: pkg.appid,
             name: 'HyperFile',
             version: pkg.version,
+            channel: process.env.CHANNEL,
             commit: process.env.GITHUB_SHA,
             branch: process.env.GITHUB_REF_NAME,
             builtAt: new Date().toISOString(),
@@ -103,12 +113,11 @@ jobs:
           }
           fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
           NODE
-          if gh release view DEV-CHANNEL >/dev/null 2>&1; then
-            gh release delete DEV-CHANNEL --yes --cleanup-tag
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes --cleanup-tag
           fi
-          git tag -f DEV-CHANNEL "$GITHUB_SHA"
-          git push origin refs/tags/DEV-CHANNEL --force
-          gh release create DEV-CHANNEL HyperFile.amr release-manifest.json SHA256SUMS \
-            --target "$GITHUB_SHA" --prerelease --title "DEV-CHANNEL" \
-            --notes "Rolling development build for HyperFile. Commit: $GITHUB_SHA"
-
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG" --force
+          gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
+            --target "$GITHUB_SHA" $PRERELEASE_FLAG --title "$TAG" \
+            --notes "Rolling $CHANNEL channel build for HyperFile. Commit: $GITHUB_SHA"
