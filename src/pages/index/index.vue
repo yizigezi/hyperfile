@@ -6,8 +6,8 @@
         <div :class="page === 'local' ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('local')">
           <text :class="page === 'local' ? 'nav-label nav-label-active' : 'nav-label'">本地文件</text>
         </div>
-        <div :class="(page === 'settings' || page === 'about') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('settings')">
-          <text :class="(page === 'settings' || page === 'about') ? 'nav-label nav-label-active' : 'nav-label'">设置</text>
+        <div :class="(page === 'settings' || page === 'about' || page === 'app-update' || page === 'app-update-settings') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('settings')">
+          <text :class="(page === 'settings' || page === 'about' || page === 'app-update' || page === 'app-update-settings') ? 'nav-label nav-label-active' : 'nav-label'">设置</text>
         </div>
         <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'component-settings' || page === 'app-store' || page === 'app-store-settings') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
           <text :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'component-settings' || page === 'app-store' || page === 'app-store-settings') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
@@ -483,12 +483,7 @@
           <text class="about-word-file">Apps</text>
         </div>
         <text class="about-version">版本 {{ appVersion }}</text>
-        <text class="about-channel-label">更新通道</text>
-        <div class="about-channel-switch">
-          <div :class="updateChannel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('stable')"><text>稳定版</text></div>
-          <div :class="updateChannel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('dev')"><text>开发版</text></div>
-        </div>
-        <text class="about-update-status" @click="updateStatus === 'available' ? switchPage('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检查更新…' : (updateStatus === 'available' ? '发现新版本，点击查看' : (updateStatus === 'current' ? '已是最新版本' : (updateStatus === 'error' ? '检查更新失败，点击重试' : '检查更新'))) }}</text>
+        <text class="about-update-status" @click="updateStatus === 'available' || updateStatus === 'current' ? switchPage('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现新版本，点击查看详情' : (updateStatus === 'current' ? '已是最新版本，查看更新信息' : (updateStatus === 'error' ? '检测更新失败，点击重试' : '点击检查更新'))) }}</text>
       </div>
       <div class="about-right-panel">
         <scroller class="about-info-scroll" scroll-y="true" show-scrollbar="false">
@@ -521,16 +516,42 @@
     <div class="page-body app-update-body" v-else-if="page === 'app-update'">
       <div class="app-update-header">
         <div class="icon-btn" @click="switchPage('about')"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
-        <text class="app-update-title">更新 HyperFile</text>
+        <text class="app-update-title">HyperApps 更新</text>
+        <div class="top-spacer"></div>
+        <div class="icon-btn" @click="switchPage('app-update-settings')"><image class="material-icon" src="/assets/icons/settings.png" /></div>
       </div>
-      <div class="app-update-card">
-        <text class="section-heading">发现{{ updateChannel === 'dev' ? '开发版' : '稳定版' }}更新</text>
-        <text class="setting-description">当前通道：{{ updateChannel === 'dev' ? 'DEV' : 'STABLE' }}</text>
-        <text class="setting-description">当前提交：{{ buildCommit }}</text>
-        <text class="setting-description">最新提交：{{ appUpdateManifest ? appUpdateManifest.commit : '—' }}</text>
-        <text class="setting-description">版本：{{ appUpdateManifest ? appUpdateManifest.version : '—' }}</text>
-        <text class="setting-description">{{ appUpdateStatus }}</text>
-        <div class="primary-action" v-if="!appUpdateInstalling" @click="downloadAndInstallAppUpdate"><text class="primary-action-label">下载并安装</text></div>
+      <scroller class="app-update-scroll" scroll-y="true" show-scrollbar="false">
+        <div class="app-update-card">
+          <text class="section-heading">{{ appUpdateManifest ? (appUpdateManifest.name || 'HyperApps') + ' · ' + (appUpdateManifest.version || '未知版本') : '更新信息' }}</text>
+          <text class="app-update-state">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现可用更新' : (updateStatus === 'current' ? '当前已是最新版本' : (updateStatus === 'error' ? '更新检测失败' : '尚未检测'))) }}</text>
+          <text class="setting-description">更新频道：{{ updateChannel === 'dev' ? '开发版（DEV）' : '稳定版（STABLE）' }}</text>
+          <text class="setting-description">当前版本：{{ appVersion }}</text>
+          <text class="setting-description">当前提交：{{ buildCommit }}</text>
+          <text class="setting-description">Release 版本：{{ appUpdateManifest ? appUpdateManifest.version : '—' }}</text>
+          <text class="setting-description">Release 提交：{{ appUpdateManifest ? appUpdateManifest.commit : '—' }}</text>
+          <text class="setting-description">来源分支：{{ appUpdateManifest ? appUpdateManifest.branch : '—' }}</text>
+          <text class="setting-description">构建时间：{{ appUpdateManifest ? appUpdateManifest.builtAt : '—' }}</text>
+          <text class="setting-description">安装包：{{ appUpdateManifest ? appUpdateManifest.asset : 'HyperFile.amr' }}</text>
+          <text class="setting-description">{{ appUpdateStatus || 'Release 信息来自当前更新频道的发布清单。' }}</text>
+          <div class="primary-action" v-if="updateStatus === 'available' && !appUpdateInstalling" @click="downloadAndInstallAppUpdate"><text class="primary-action-label">下载并安装</text></div>
+          <div class="file-operation-button" v-else-if="updateStatus === 'error' || updateStatus === 'idle'" @click="checkAppUpdate"><text class="file-operation-label">重新检查</text></div>
+        </div>
+      </scroller>
+    </div>
+
+    <div class="page-body component-settings-body" v-else-if="page === 'app-update-settings'">
+      <div class="component-settings-header">
+        <div class="icon-btn" @click="switchPage('app-update')"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
+        <text class="component-settings-title">更新设置</text>
+      </div>
+      <div class="component-settings-card">
+        <text class="section-heading">更新频道</text>
+        <text class="setting-description">选择 HyperApps 接收更新的 Release 频道。稳定版跟随 master，开发版跟随 feature/component-ecosystem。</text>
+        <text class="about-channel-label">当前频道：{{ updateChannel === 'dev' ? '开发版' : '稳定版' }}</text>
+        <div class="about-channel-switch">
+          <div :class="updateChannel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('stable')"><text>稳定版</text></div>
+          <div :class="updateChannel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('dev')"><text>开发版</text></div>
+        </div>
       </div>
     </div>
 
@@ -970,7 +991,7 @@ export default {
       if (next === 'app-manager') this.refreshApps()
       if (next === 'component-manager') this.refreshComponents()
       if (next === 'app-store') this.refreshAppStore()
-      if (next === 'component-settings') this.loadComponentSettings()
+      if (next === 'component-settings' || next === 'app-update-settings') this.loadComponentSettings()
       if (next === 'about') this.checkAppUpdate()
     },
     showToast(message) {
@@ -1498,7 +1519,8 @@ export default {
         this.updateStatus = localCommit && (remoteCommit === localCommit || remoteCommit.indexOf(localCommit) === 0) ? 'current' : 'available'
         if (this.updateStatus === 'available') {
           this.appUpdateStatus = '已找到 ' + channelTag + ' 更新，可以下载并安装。'
-          this.page = 'app-update'
+        } else {
+          this.appUpdateStatus = '当前已是最新版本。'
         }
       } catch (e) {
         this.updateStatus = 'error'
@@ -2144,10 +2166,12 @@ export default {
 
 .component-manager-body { flex-direction:column; }
 
-.component-settings-body,.app-update-body { flex:1; padding:12px 18px; }
+.component-settings-body,.app-update-body { flex:1; padding:12px 18px; flex-direction:column; }
 .component-settings-header,.app-update-header { height:48px; flex-direction:row; align-items:center; }
 .component-settings-title,.app-update-title { margin-left:12px; color:@on-surface; font-size:17px; font-weight:bold; }
 .component-settings-card,.app-update-card { padding:16px; background-color:@surface-container; border-radius:12px; }
+.app-update-scroll { flex:1; }
+.app-update-state { margin:8px 0 12px; color:@primary; font-size:13px; font-weight:bold; }
 .component-settings-value { margin:12px 0; padding:10px; background-color:@surface; border-radius:8px; color:@on-surface; font-size:12px; }
 .about-channel-label { margin-top:12px; color:@on-surface-variant; font-size:11px; }
 .about-channel-switch { margin-top:6px; flex-direction:row; }
