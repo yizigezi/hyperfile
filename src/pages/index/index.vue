@@ -924,6 +924,11 @@ export default {
       if (this.initialLoadPromise) return this.initialLoadPromise
       console.log('[HyperFile][index] initializePage: begin')
       const task = withTimeout((async () => {
+        // HyperApps shared runtime directories; mkdir is recursive and safe on every launch.
+        await fs.mkdir('/userdisk/HyperApps_Root/bin')
+        await fs.mkdir('/userdisk/HyperApps_Root/config')
+        await fs.mkdir('/userdisk/HyperApps_Root/storage')
+        await fs.mkdir('/userdisk/HyperApps_Root/temp')
         await fs.mkdir(UPLOAD_DIR)
         if (!this.lastPathRestored) {
           await this.restoreLastPath()
