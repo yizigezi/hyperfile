@@ -1,25 +1,11 @@
 <template>
   <div class="component-manager-page">
     <div class="component-manager-header">
-      <div class="component-back" @click="settingsOpen = !settingsOpen">
-        <image v-if="!settingsOpen" class="component-settings-icon" src="/assets/icons/settings.png" />
-        <text v-else>‹ 返回</text>
-      </div>
-      <text v-if="settingsOpen" class="component-title">设置</text>
-      <div v-if="!settingsOpen" class="component-refresh" @click="refresh"><text>刷新</text></div>
+      <div class="component-back" @click="goBack"><image class="component-settings-icon" src="/assets/icons/arrow_back.png" /></div>
+      <text class="component-title">组件管理</text>
+      <div class="component-refresh" @click="refresh"><text>刷新</text></div>
+      <div class="component-notification" @click="openSettings"><image class="component-settings-icon" src="/assets/icons/settings.png" /></div>
       <div class="component-notification" @click="openNotifications"><image class="component-settings-icon" src="/assets/icons/history.png" /></div>
-    </div>
-
-    <div v-if="settingsOpen" class="component-settings-panel">
-      <text class="component-channel-label">更新通道</text>
-      <div class="component-channel-switch">
-        <div :class="updateChannel === 'stable' ? 'component-channel-option component-channel-option-active' : 'component-channel-option'" @click="setUpdateChannel('stable')"><text>稳定版</text></div>
-        <div :class="updateChannel === 'dev' ? 'component-channel-option component-channel-option-active' : 'component-channel-option'" @click="setUpdateChannel('dev')"><text>开发版</text></div>
-      </div>
-      <text class="component-channel-label">下载源</text>
-      <text class="component-channel-hint">设置 GitHub Release 下载代理前缀，留空时直接连接 GitHub。</text>
-      <div class="component-source-input" @click="editProxy"><text class="component-source-value">{{ proxyPrefix || '未设置（GitHub 直连）' }}</text></div>
-      <div class="component-save" @click="saveProxy"><text>保存设置</text></div>
     </div>
 
     <scroller v-else class="component-list" scroll-y="true" show-scrollbar="false">
@@ -291,6 +277,7 @@ export default {
       if (!value) return '发布时间未知'
       return String(value).replace('T', ' ').replace('Z', ' UTC')
     },
+    openSettings() { $falcon.navTo('component-settings') },
     openNotifications() { $falcon.navTo('notifications') },
     goBack() {
       this.$page.finish()
