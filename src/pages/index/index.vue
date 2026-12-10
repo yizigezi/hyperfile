@@ -894,6 +894,7 @@ export default {
       this.initializePage()
       if (this.page === 'app-store') this.refreshAppStore()
       if (this.page === 'component-manager') this.refreshComponents()
+      if (this.page === 'about') this.checkAppUpdate()
     },
     onHide() {
       if (this.lastPathRestored) this.saveLastPath()
