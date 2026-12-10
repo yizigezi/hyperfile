@@ -60,6 +60,9 @@
       <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="refreshAppStore">
         <image class="material-icon" src="/assets/icons/refresh.png" />
       </div>
+      <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="$falcon.navTo('app-store-settings')">
+        <image class="material-icon" src="/assets/icons/settings.png" />
+      </div>
       <div class="icon-btn gap-left" v-if="page !== 'welcome'" @click="openNotifications">
         <image class="material-icon" src="/assets/icons/history.png" />
       </div>
