@@ -4,6 +4,7 @@
       <div class="icon-btn" @click="goBack"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
       <text class="app-title">HyperApps 更新</text>
       <div class="top-spacer"></div>
+      <div class="icon-btn" @click="openNotifications"><image class="material-icon" src="/assets/icons/history.png" /></div>
       <div class="icon-btn" @click="openSettings"><image class="material-icon" src="/assets/icons/settings.png" /></div>
     </div>
     <scroller class="update-info-scroll" scroll-y="true" show-scrollbar="false">
@@ -139,6 +140,7 @@ export default {
         if (notice) await completeNotification(notice, this.message, true)
       } finally { this.installing = false }
     },
+    openNotifications() { $falcon.navTo('notifications') },
     openSettings() { $falcon.navTo('app-update-settings') },
     goBack() { this.$page.finish() }
   }
