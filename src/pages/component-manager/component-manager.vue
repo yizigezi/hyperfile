@@ -239,14 +239,14 @@ export default {
           await updateNotification(noticeId, { message: '正在下载 ' + ['release-manifest.json', 'HyperVideoPlayer.amr', 'SHA256SUMS'][i] + '（' + (i + 1) + '/3）', progress: 8 + i * 22 })
           const primary = this.assetUrl(urls[i])
           const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 180 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputs[i]) + ' '
-          let script = '#!/bin/sh\\nset -eu\\n'
-          if (primary !== urls[i]) script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(urls[i]) + '\\nfi\\n'
-          else script += command + this.shellQuote(urls[i]) + '\\n'
+          let script = '#!/bin/sh\nset -eu\n'
+          if (primary !== urls[i]) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(urls[i]) + '\nfi\n'
+          else script += command + this.shellQuote(urls[i]) + '\n'
           await this.runScript(script, 210000)
           await updateNotification(noticeId, { progress: 12 + (i + 1) * 22 })
         }
         await updateNotification(noticeId, { message: '下载完成，正在校验 SHA256…', progress: 82 })
-        await this.runScript('#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(DATA_DIR) + '\\nsha256sum -c SHA256SUMS\\n', 90000)
+        await this.runScript('#!/bin/sh\nset -eu\ncd ' + this.shellQuote(DATA_DIR) + '\nsha256sum -c SHA256SUMS\n', 90000)
 
         const manifestRaw = await fs.readFile(manifestPath)
         const manifest = JSON.parse(String(manifestRaw || '{}'))
