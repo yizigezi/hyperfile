@@ -1121,7 +1121,9 @@ export default {
           const settings = JSON.parse(String(await fs.readFile(settingsPath) || '{}'))
           this.componentProxyPrefix = String(settings.proxyPrefix || '')
         } catch (e) { this.componentProxyPrefix = '' }
-        const registryUrl = 'https://raw.githubusercontent.com/yizigezi/hyperfile/feature/component-ecosystem/components/registry.json'
+        await this.loadComponentSettings()
+        const registryBranch = this.updateChannel === 'dev' ? 'feature/component-ecosystem' : 'master'
+        const registryUrl = 'https://raw.githubusercontent.com/yizigezi/hyperfile/' + registryBranch + '/components/registry.json'
         const caOption = await this.componentCurlCaOption()
         const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(registryPath) + ' '
         const primary = this.componentAssetUrl(registryUrl)
@@ -1203,7 +1205,7 @@ export default {
         else script += command + this.shellQuote(url) + '\n'
         await this.runComponentScript(script, 90000)
         const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
-        if (String(manifest.appid || '') !== HYPERFILE_APP_ID || !manifest.commit) throw new Error('更新清单身份或提交号无效')
+        if (String(manifest.appid || '') !== HYPERFILE_APP_ID || !manifest.commit || manifest.channel !== this.updateChannel) throw new Error('更新清单身份、通道或提交号无效')
         this.appUpdateManifest = manifest
         const localCommit = String(this.buildCommit || '').toLowerCase()
         const remoteCommit = String(manifest.commit || '').toLowerCase()
