@@ -114,11 +114,60 @@ jobs:
           }
           fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
           NODE
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release delete "$TAG" --yes --cleanup-tag
+          retry() {
+            local attempts=5
+            local delay=2
+            local attempt=1
+            until "$@"; do
+              if [ "$attempt" -ge "$attempts" ]; then
+                echo "Command failed after $attempt attempts: $*" >&2
+                return 1
+              fi
+              echo "Command failed (attempt $attempt/$attempts); retrying in ${delay}s: $*" >&2
+              sleep "$delay"
+              delay=$((delay * 2))
+              attempt=$((attempt + 1))
+            done
+          }
+
+          # Move the rolling tag first. Retry transient GitHub API/network failures.
+          retry git tag -f "$TAG" "$GITHUB_SHA"
+          retry git push origin "refs/tags/$TAG" --force
+
+          # Reuse the existing rolling release instead of deleting/recreating it.
+          # This avoids a fragile delete -> create window and preserves one tag per channel.
+          release_json=""
+          release_error="$(mktemp)"
+          release_found=0
+          for attempt in 1 2 3 4 5; do
+            if release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>"$release_error")"; then
+              release_found=1
+              break
+            fi
+            if grep -q "HTTP 404" "$release_error"; then
+              echo "No existing release for $TAG; creating it."
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              cat "$release_error" >&2
+              echo "Unable to query release after $attempt attempts." >&2
+              exit 1
+            fi
+            delay=$((2 ** attempt))
+            echo "GitHub release lookup failed (attempt $attempt/5); retrying in ${delay}s." >&2
+            cat "$release_error" >&2
+            sleep "$delay"
+          done
+          rm -f "$release_error"
+
+          if [ "$release_found" -eq 1 ]; then
+            echo "Updating existing rolling release $TAG."
+            retry gh release edit "$TAG" --title "$TAG" \
+              --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA" $PRERELEASE_FLAG
+            retry gh release upload "$TAG" HyperFile.amr release-manifest.json SHA256SUMS --clobber
+          else
+            echo "Creating rolling release $TAG."
+            retry gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
+              --target "$GITHUB_SHA" $PRERELEASE_FLAG --title "$TAG" \
+              --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA"
           fi
-          git tag -f "$TAG" "$GITHUB_SHA"
-          git push origin "refs/tags/$TAG" --force
-          gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
-            --target "$GITHUB_SHA" $PRERELEASE_FLAG --title "$TAG" \
-            --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA"
