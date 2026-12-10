@@ -43,6 +43,7 @@ export default {
     }
   },
   created() { this.loadSettings().then(() => this.checkUpdate()) },
+  onShow() { this.loadSettings().then(() => this.checkUpdate()) },
   methods: {
     shellQuote(value) { return "'" + String(value).replace(/'/g, "'\\''") + "'" },
     async getNative() { const m = await import('hyperfile_local_ops'); return m.default || m },
