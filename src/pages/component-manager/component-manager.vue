@@ -189,7 +189,7 @@ export default {
           id: tag,
           tag_name: tag,
           name: (this.updateChannel === 'dev' ? '开发版 · ' : '稳定版 · ') + tag,
-          prerelease: true,
+          prerelease: this.updateChannel === 'dev',
           published_at: component.updatedAt || '',
           assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
             name,
