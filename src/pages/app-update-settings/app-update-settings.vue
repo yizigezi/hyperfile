@@ -49,4 +49,10 @@ export default {
 <style lang="less">
 @import '../../styles/material.less';
 .component-settings-card { margin:18px; padding:18px; border-radius:14px; background-color:@surface-container; }
+.about-channel-label { margin-top:12px; color:@on-surface-variant; font-size:11px; }
+.about-channel-switch { margin-top:6px; flex-direction:row; }
+.about-channel-option { min-width:62px; height:30px; margin-right:6px; padding:0 10px; align-items:center; justify-content:center; border-radius:15px; background-color:@surface-container; }
+.about-channel-option text { color:@on-surface-variant; font-size:11px; }
+.about-channel-option-active { background-color:@primary-container; }
+.about-channel-option-active text { color:@on-primary-container; font-weight:bold; }
 </style>
