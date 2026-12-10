@@ -10,7 +10,7 @@
           <text :class="(page === 'settings' || page === 'about') ? 'nav-label nav-label-active' : 'nav-label'">设置</text>
         </div>
         <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'component-settings' || page === 'app-store' || page === 'app-store-settings') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
-          <text :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'app-store') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
+          <text :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'component-settings' || page === 'app-store' || page === 'app-store-settings') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
         </div>
       </div>
       <text class="path-label" v-if="page === 'local'">{{ currentPath }}</text>
@@ -476,7 +476,7 @@
       </div>
     </div>
 
-    <div class="page-body about-body" v-else-if="page === 'about'>
+    <div class="page-body about-body" v-else-if="page === 'about'">
       <div class="about-left">
         <div class="about-wordmark" :style="{flexDirection: 'row'}">
           <text class="about-word-hyper">Hyper</text>
