@@ -40,6 +40,12 @@
       <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="refreshComponents">
         <image class="material-icon" src="/assets/icons/refresh.png" />
       </div>
+      <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="switchPage('apps')">
+        <image class="material-icon" src="/assets/icons/arrow_back.png" />
+      </div>
+      <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="refreshAppStore">
+        <image class="material-icon" src="/assets/icons/refresh.png" />
+      </div>
     </div>
 
     <!-- 本地文件：readex-nt 横向卡片书架 -->
@@ -380,6 +386,57 @@
               <text class="file-property-label">App ID</text><text class="file-property-value">8026111800000010</text>
               <text class="file-property-label">设备架构</text><text class="file-property-value">Youdao X5 · ARMv7HF</text>
               <text class="file-property-label">版本</text><text class="file-property-value">{{ componentSelected.tag_name }}</text>
+            </div>
+          </scroller>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-body apps-body app-manager-body app-store-body" v-else-if="page === 'app-store'">
+      <div class="app-store-toolbar">
+        <div class="app-store-toolbar-copy">
+          <text class="app-store-toolbar-title">应用源</text>
+          <text class="app-store-toolbar-hint">普通应用来自统一索引，测试应用读取 GitHub Pre-release。</text>
+        </div>
+        <div class="app-store-channel-switch">
+          <div :class="appStoreChannel === 'stable' ? 'app-store-channel-option app-store-channel-option-active' : 'app-store-channel-option'" @click="setAppStoreChannel('stable')"><text>稳定版</text></div>
+          <div :class="appStoreChannel === 'dev' ? 'app-store-channel-option app-store-channel-option-active' : 'app-store-channel-option'" @click="setAppStoreChannel('dev')"><text>测试版</text></div>
+        </div>
+      </div>
+      <div v-if="appStoreLoading" class="local-status"><text class="empty-text">正在读取应用源…</text></div>
+      <div v-else-if="appStoreError" class="local-status"><text class="error-text">{{ appStoreError }}</text></div>
+      <div v-else-if="appStoreEntries.length === 0" class="local-status"><text class="empty-text">当前频道暂无可用应用</text></div>
+      <div v-else class="local-browser">
+        <scroller class="local-shelf" :style="{flexDirection: 'row'}" scroll-direction="horizontal" show-scrollbar="false">
+          <div :class="appStoreSelected && appStoreSelected.key === app.key ? 'local-file-card local-file-card-selected' : 'local-file-card'" v-for="app in appStoreEntries" :key="app.key" @click="selectStoreApp(app)">
+            <div class="local-card-cover"><image class="local-card-icon" src="/assets/icons/package.png" /></div>
+            <div class="local-card-name-viewport"><text class="local-card-name">{{ app.name }}</text></div>
+            <text class="local-card-meta">{{ app.version }} · {{ app.sourceType === 'release' ? '测试应用' : '应用源' }}</text>
+          </div>
+        </scroller>
+        <div v-if="appStoreSelected" class="file-detail-panel">
+          <div class="file-detail-heading">
+            <text class="file-detail-name">{{ appStoreSelected.name }}</text>
+            <text class="file-detail-kind">{{ appStoreSelected.installed ? '已安装' : (appStoreSelected.sourceType === 'release' ? '测试应用' : '可安装应用') }}</text>
+          </div>
+          <div class="file-detail-tabs">
+            <div :class="appStoreDetailTab === 'install' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="appStoreDetailTab = 'install'"><text :class="appStoreDetailTab === 'install' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">安装</text></div>
+            <div :class="appStoreDetailTab === 'properties' ? 'file-detail-tab file-detail-tab-active' : 'file-detail-tab'" @click="appStoreDetailTab = 'properties'"><text :class="appStoreDetailTab === 'properties' ? 'file-detail-tab-active-label' : 'file-detail-tab-label'">属性</text></div>
+          </div>
+          <scroller class="file-detail-scroll" scroll-y="true" show-scrollbar="false">
+            <div v-if="appStoreDetailTab === 'install'" class="file-open-list">
+              <div class="file-open-row" @click="installStoreApp"><image class="file-open-icon" src="/assets/icons/package.png" /><text class="file-open-label">{{ appStoreInstalling ? '正在下载并安装…' : (appStoreSelected.installed ? '重新安装 / 更新' : '下载并安装') }}</text></div>
+              <text class="file-detail-hint">版本：{{ appStoreSelected.version }}</text>
+              <text class="file-detail-hint">{{ appStoreSelected.description || '暂无应用简介' }}</text>
+              <text class="file-detail-hint">来源：{{ appStoreSelected.repository }}</text>
+              <text v-if="appStoreStatus" class="file-detail-hint">{{ appStoreStatus }}</text>
+            </div>
+            <div v-else class="file-properties">
+              <text class="file-property-label">App ID</text><text class="file-property-value">{{ appStoreSelected.appid }}</text>
+              <text class="file-property-label">版本</text><text class="file-property-value">{{ appStoreSelected.version }}</text>
+              <text class="file-property-label">平台</text><text class="file-property-value">Youdao X5 · ARMv7HF</text>
+              <text class="file-property-label">发布频道</text><text class="file-property-value">{{ appStoreSelected.channel || '通用' }}</text>
+              <text class="file-property-label">来源类型</text><text class="file-property-value">{{ appStoreSelected.sourceType === 'release' ? 'GitHub Release' : '统一应用索引' }}</text>
             </div>
           </scroller>
         </div>
@@ -752,7 +809,8 @@ export default {
         { name: 'Readex 书架', icon: '/assets/icons/menu_book.png', action: 'shelf' },
         { name: 'HyperMail', icon: '/assets/icons/apps.png', action: 'hypermail', appid: HYPERMAIL_APP_ID },
         { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' },
-        { name: '组件管理', icon: '/assets/icons/video.png', action: 'component-manager' }
+        { name: '组件管理', icon: '/assets/icons/video.png', action: 'component-manager' },
+        { name: '应用源', icon: '/assets/icons/package.png', action: 'app-store' }
       ],
       installedApps: [],
       selectedManagedApp: null,
@@ -814,6 +872,16 @@ export default {
       componentInstalling: false,
       componentInstalled: false,
       componentDetailTab: 'install',
+      appStoreEntries: [],
+      appStoreSelected: null,
+      appStoreLoading: false,
+      appStoreError: '',
+      appStoreStatus: '',
+      appStoreChannel: 'stable',
+      appStoreDetailTab: 'install',
+      appStoreInstalling: false,
+      appStoreProxyPrefix: '',
+      appStoreRepositories: [],
       updateStatus: 'idle',
       appUpdateManifest: null,
       appUpdateStatus: '',
@@ -881,6 +949,7 @@ export default {
       if (next === 'share') this.refreshShare()
       if (next === 'app-manager') this.refreshApps()
       if (next === 'component-manager') this.refreshComponents()
+      if (next === 'app-store') this.refreshAppStore()
       if (next === 'component-settings') this.loadComponentSettings()
       if (next === 'about') this.checkAppUpdate()
     },
@@ -1020,6 +1089,7 @@ export default {
       else if (app.action === 'shelf') this.OpenShelf()
       else if (app.action === 'app-manager') this.switchPage('app-manager')
       else if (app.action === 'component-manager') this.switchPage('component-manager')
+      else if (app.action === 'app-store') this.switchPage('app-store')
       else if (app.action === 'hypermail') $falcon.navTo('falcon://' + app.appid + '/index', {})
     },
     openManagedAppDirectory(app) {
@@ -1107,6 +1177,196 @@ export default {
       const native = await import('hyperfile_local_ops').then(m => m.default || m)
       const caPath = await native.ensureCaBundle()
       return '--cacert ' + this.shellQuote(caPath)
+    },
+    async appStoreFetchFile(url, outputPath, timeoutMs) {
+      const primary = this.componentAssetUrl(url)
+      const caOption = await this.componentCurlCaOption()
+      const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time ' + String(timeoutMs || 90) + ' --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputPath) + ' '
+      let script = '#!/bin/sh\\nset -eu\\n'
+      if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(url) + '\\nfi\\n'
+      else script += command + this.shellQuote(url) + '\\n'
+      await this.runComponentScript(script, (Number(timeoutMs) || 90) * 1000 + 30000)
+    },
+    async setAppStoreChannel(channel) {
+      const next = channel === 'dev' ? 'dev' : 'stable'
+      if (this.appStoreChannel === next) return
+      this.appStoreChannel = next
+      try {
+        const dir = '/userdisk/HyperFile_Data/apps'
+        await fs.mkdir(dir)
+        await fs.writeFile(dir + '/settings.json', JSON.stringify({ channel: next }))
+      } catch (e) {
+        this.appStoreError = '保存应用源频道失败：' + (e && e.message ? e.message : e)
+        return
+      }
+      await this.refreshAppStore()
+    },
+    selectStoreApp(app) {
+      this.appStoreSelected = app
+      this.appStoreDetailTab = 'install'
+      this.appStoreStatus = ''
+    },
+    async refreshAppStore() {
+      if (this.appStoreLoading) return
+      this.appStoreLoading = true
+      this.appStoreError = ''
+      this.appStoreStatus = ''
+      try {
+        const dir = '/userdisk/HyperFile_Data/apps'
+        await fs.mkdir(dir)
+        try {
+          const settings = JSON.parse(String(await fs.readFile(dir + '/settings.json') || '{}'))
+          this.appStoreChannel = settings.channel === 'dev' ? 'dev' : 'stable'
+        } catch (e) { this.appStoreChannel = 'stable' }
+        await this.loadComponentSettings()
+        const registryBranch = this.buildBranch === 'master' ? 'master' : 'feature/component-ecosystem'
+        const registryPath = dir + '/registry.json'
+        const registryUrl = 'https://raw.githubusercontent.com/yizigezi/hyperfile/' + registryBranch + '/apps/registry.json'
+        await this.appStoreFetchFile(registryUrl, registryPath, 90)
+        const registry = JSON.parse(String(await fs.readFile(registryPath) || '{}'))
+        if (!Array.isArray(registry.repositories)) throw new Error('应用源索引格式无效')
+        this.appStoreRepositories = registry.repositories.slice()
+        const entries = []
+        for (let i = 0; i < registry.repositories.length; i++) {
+          const repoUrl = String(registry.repositories[i] || '')
+          const match = repoUrl.match(/^https:\\/\\/github\\.com\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)\\/?$/)
+          if (!match) continue
+          const owner = match[1]
+          const repo = match[2]
+          if (owner.toLowerCase() === 'coratech-wear' && repo.toLowerCase() === 'hyperapps-repo') {
+            const indexPath = dir + '/hyperapps-index.json'
+            await this.appStoreFetchFile('https://raw.githubusercontent.com/' + owner + '/' + repo + '/main/index.json', indexPath, 90)
+            const index = JSON.parse(String(await fs.readFile(indexPath) || '{}'))
+            if (!Array.isArray(index.apps)) throw new Error('普通应用索引 apps 字段无效')
+            for (let j = 0; j < index.apps.length; j++) {
+              const item = index.apps[j]
+              if (!item || !/^[a-z0-9][a-z0-9._-]*$/.test(String(item.id || '')) ||
+                  !/^[0-9]{16}$/.test(String(item.appid || '')) ||
+                  item.platform !== 'youdao-x5' || item.arch !== 'armv7hf' ||
+                  !/^apps\\/[a-z0-9][a-z0-9._-]*\\/[^/]+\\.zip$/.test(String(item.package || '')) ||
+                  !/^[a-fA-F0-9]{64}$/.test(String(item.sha256 || '')) || !(Number(item.size) > 0)) continue
+              entries.push({
+                key: owner + '/' + repo + ':' + item.id + ':' + item.version,
+                id: item.id, name: String(item.name || item.id), description: String(item.description || ''),
+                appid: String(item.appid), version: String(item.version || ''), channel: '',
+                sourceType: 'index', repository: owner + '/' + repo,
+                packagePath: item.package, sha256: String(item.sha256).toLowerCase(), size: Number(item.size),
+                packageUrl: 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/main/' + item.package,
+                installed: false
+              })
+            }
+          } else {
+            const releasesPath = dir + '/' + repo + '-releases.json'
+            await this.appStoreFetchFile('https://api.github.com/repos/' + owner + '/' + repo + '/releases?per_page=30', releasesPath, 90)
+            const releases = JSON.parse(String(await fs.readFile(releasesPath) || '[]'))
+            if (!Array.isArray(releases)) throw new Error(repo + ' Releases 响应格式无效')
+            for (let j = 0; j < releases.length; j++) {
+              const release = releases[j]
+              if (!release || release.draft || !!release.prerelease !== (this.appStoreChannel === 'dev')) continue
+              const assets = Array.isArray(release.assets) ? release.assets : []
+              const manifestAsset = assets.find(asset => asset.name === 'release-manifest.json')
+              const checksumAsset = assets.find(asset => asset.name === 'SHA256SUMS')
+              const amrAssets = assets.filter(asset => /\\.amr$/i.test(String(asset.name || '')))
+              if (!manifestAsset || !checksumAsset || amrAssets.length !== 1) continue
+              entries.push({
+                key: owner + '/' + repo + ':' + release.tag_name,
+                id: repo, name: release.name || repo, description: String(release.body || '').slice(0, 220),
+                appid: '', version: String(release.tag_name || ''), channel: release.prerelease ? 'dev' : 'stable',
+                sourceType: 'release', repository: owner + '/' + repo,
+                packageUrl: amrAssets[0].browser_download_url,
+                packageName: amrAssets[0].name,
+                manifestUrl: manifestAsset.browser_download_url,
+                checksumUrl: checksumAsset.browser_download_url,
+                publishedAt: release.published_at || '',
+                installed: false
+              })
+            }
+          }
+        }
+        entries.sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const listed = await native.listApps()
+        const installed = Array.isArray(listed) ? listed : (listed && Array.isArray(listed.apps) ? listed.apps : [])
+        for (let i = 0; i < entries.length; i++) {
+          entries[i].installed = installed.some(app => String(app.appid || app.appId || '') === String(entries[i].appid || ''))
+        }
+        this.appStoreEntries = entries
+        const previous = this.appStoreSelected && this.appStoreSelected.key
+        this.appStoreSelected = entries.find(item => item.key === previous) || (entries.length ? entries[0] : null)
+        if (!entries.length) this.appStoreStatus = '当前频道没有可用应用版本；HyperBili-Pen 尚未发布对应频道的 Release 时会暂时不显示。'
+      } catch (e) {
+        this.appStoreError = '读取应用源失败：' + (e && e.message ? e.message : e)
+        this.appStoreEntries = []
+        this.appStoreSelected = null
+      } finally {
+        this.appStoreLoading = false
+      }
+    },
+    async installStoreApp() {
+      const app = this.appStoreSelected
+      if (!app || this.appStoreInstalling) return
+      this.appStoreInstalling = true
+      this.appStoreError = ''
+      this.appStoreStatus = '正在准备下载…'
+      const dir = '/userdisk/HyperFile_Data/apps'
+      try {
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const safeName = String(app.id || 'app').replace(/[^a-zA-Z0-9._-]/g, '_')
+        const localPath = dir + '/' + safeName + '-' + String(app.version || 'latest').replace(/[^a-zA-Z0-9._-]/g, '_') + '.amr'
+        if (app.sourceType === 'index') {
+          if (!app.packageUrl || !app.sha256 || !(app.size > 0) || !/^[0-9]{16}$/.test(app.appid)) throw new Error('应用索引元数据不完整')
+          await this.appStoreFetchFile(app.packageUrl, localPath, 180)
+          const fileName = localPath.slice(localPath.lastIndexOf('/') + 1)
+          const script = '#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(dir) + '\\n' +
+            'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\\n' +
+            '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(app.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\\n' +
+            'echo ' + this.shellQuote(app.sha256 + '  ' + fileName) + ' | sha256sum -c -\\n'
+          await this.runComponentScript(script, 180000)
+        } else {
+          const manifestPath = dir + '/release-manifest.json'
+          const checksumPath = dir + '/SHA256SUMS'
+          await this.appStoreFetchFile(app.manifestUrl, manifestPath, 90)
+          await this.appStoreFetchFile(app.checksumUrl, checksumPath, 90)
+          const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
+          if (manifest.schemaVersion !== 1 || manifest.id !== app.id || String(manifest.appid || '') !== '8026111800000001' ||
+              manifest.tag !== app.version || manifest.channel !== this.appStoreChannel ||
+              manifest.platform !== 'youdao-x5' || manifest.arch !== 'armv7hf' ||
+              !/^[a-fA-F0-9]{64}$/.test(String(manifest.sha256 || '')) || !(Number(manifest.size) > 0) ||
+              !/^[^/]+\\.amr$/i.test(String(manifest.package || ''))) throw new Error('测试版应用清单校验失败，已拒绝安装')
+          const assetUrl = app.packageUrl
+          const packageName = String(manifest.package)
+          if (packageName !== app.packageName) throw new Error('Release 安装包名称与清单不一致')
+          await this.appStoreFetchFile(assetUrl, localPath, 180)
+          const fileName = localPath.slice(localPath.lastIndexOf('/') + 1)
+          const script = '#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(dir) + '\\n' +
+            'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\\n' +
+            '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(manifest.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\\n' +
+            'grep -F ' + this.shellQuote(manifest.sha256 + '  ' + packageName) + ' ' + this.shellQuote(checksumPath) + ' >/dev/null || { echo "校验文件与清单不匹配"; exit 1; }\\n' +
+            'echo ' + this.shellQuote(manifest.sha256 + '  ' + fileName) + ' | sha256sum -c -\\n'
+          await this.runComponentScript(script, 180000)
+          app.appid = String(manifest.appid)
+        }
+        this.appStoreStatus = '校验通过，正在调用系统安装器…'
+        const task = await native.installAmr(localPath)
+        const deadline = Date.now() + 300000
+        while (Date.now() < deadline) {
+          const result = await native.taskStatus(task.taskId)
+          if (!result.running) {
+            if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
+            this.appStoreStatus = '安装完成'
+            this.showToast(app.name + ' 安装完成')
+            await this.refreshApps()
+            await this.refreshAppStore()
+            return
+          }
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        throw new Error('安装任务超时')
+      } catch (e) {
+        this.appStoreError = '安装失败：' + (e && e.message ? e.message : e)
+      } finally {
+        this.appStoreInstalling = false
+      }
     },
     async refreshComponents() {
       this.componentLoading = true
@@ -1844,6 +2104,18 @@ export default {
 
 <style lang="less">
 @import '../../styles/material.less';
+
+.app-store-body { flex-direction:column; }
+.app-store-toolbar { min-height:52px; padding:6px 16px; flex-direction:row; align-items:center; justify-content:space-between; background-color:@surface-container-low; }
+.app-store-toolbar-copy { flex:1; flex-direction:column; }
+.app-store-toolbar-title { color:@on-surface; font-size:14px; font-weight:bold; }
+.app-store-toolbar-hint { margin-top:2px; color:@on-surface-variant; font-size:10px; }
+.app-store-channel-switch { flex-direction:row; align-items:center; }
+.app-store-channel-option { min-width:58px; height:30px; margin-left:6px; padding:0 10px; align-items:center; justify-content:center; border-radius:15px; background-color:@surface-container; }
+.app-store-channel-option text { color:@on-surface-variant; font-size:11px; }
+.app-store-channel-option-active { background-color:@primary-container; }
+.app-store-channel-option-active text { color:@on-primary-container; font-weight:bold; }
+
 .component-manager-body { flex-direction:column; }
 .component-settings-shortcut { height:48px; padding-left:12px; flex-direction:row; align-items:center; }
 .component-settings-body,.app-update-body { flex:1; padding:12px 18px; }
