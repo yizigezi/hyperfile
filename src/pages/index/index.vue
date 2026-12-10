@@ -1,6 +1,17 @@
 <template>
   <div class="app-page">
-    <div class="app-topbar">
+    <div class="welcome-page" v-if="page === 'welcome'">
+      <div class="welcome-content">
+        <div class="welcome-wordmark">
+          <text class="welcome-word-hyper">Hyper</text>
+          <text class="welcome-word-apps">Apps</text>
+        </div>
+        <div class="welcome-next" @click="finishFirstLaunch">
+          <image class="welcome-next-icon" src="/assets/icons/arrow_forward.png" />
+        </div>
+      </div>
+    </div>
+    <div class="app-topbar" v-else>
       <text class="app-title">HyperApps</text>
       <div class="nav-segment">
         <div :class="page === 'local' ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('local')">
@@ -826,7 +837,8 @@ export default {
   components: { FlQrcode },
   data() {
     return {
-      page: 'local',
+      page: 'welcome',
+      firstLaunchResolved: false,
       currentPath: '/userdisk/Favorite/HyperFile',
       lastPathRestored: false,
       initialLoadPromise: null,
@@ -965,6 +977,15 @@ export default {
         await fs.mkdir('/userdisk/HyperApps_Root/config')
         await fs.mkdir('/userdisk/HyperApps_Root/storage')
         await fs.mkdir('/userdisk/HyperApps_Root/temp')
+        if (!this.firstLaunchResolved) {
+          let completed = false
+          try {
+            const welcomeState = JSON.parse(String(await fs.readFile('/userdisk/HyperApps_Root/config/first-launch.json') || '{}'))
+            completed = welcomeState && welcomeState.completed === true
+          } catch (e) {}
+          this.page = completed ? 'local' : 'welcome'
+          this.firstLaunchResolved = true
+        }
         await fs.mkdir(UPLOAD_DIR)
         if (!this.lastPathRestored) {
           await this.restoreLastPath()
@@ -983,6 +1004,17 @@ export default {
         }
       )
       return task
+    },
+    async finishFirstLaunch() {
+      if (this.page !== 'welcome') return
+      try {
+        await fs.writeFile('/userdisk/HyperApps_Root/config/first-launch.json', JSON.stringify({ completed: true }))
+      } catch (e) {
+        this.showToast('无法保存首次启动状态：' + (e && e.message ? e.message : e))
+        return
+      }
+      this.page = 'local'
+      this.refreshLocal()
     },
     switchPage(next) {
       this.page = next
@@ -2152,6 +2184,15 @@ export default {
 
 <style lang="less">
 @import '../../styles/material.less';
+
+.welcome-page { width:100%; height:100%; padding:0 54px; flex-direction:row; align-items:center; justify-content:center; background-color:#000000; border-radius:20px; }
+.welcome-content { width:100%; height:100%; flex-direction:row; align-items:center; justify-content:center; }
+.welcome-wordmark { width:581px; height:100%; flex-direction:row; align-items:center; flex-shrink:1; }
+.welcome-word-hyper,.welcome-word-apps { font-family:"MiSans", "Mi Sans", sans-serif; font-size:50px; font-weight:400; }
+.welcome-word-hyper { color:#FFFFFF; }
+.welcome-word-apps { color:#2655ff; }
+.welcome-next { width:100px; height:100px; margin-left:10px; flex-shrink:0; align-items:center; justify-content:center; border-radius:35px; background-color:#2655ff; }
+.welcome-next-icon { width:50px; height:50px; object-fit:contain; }
 
 .app-store-body { flex-direction:column; }
 .app-store-toolbar { min-height:52px; padding:6px 16px; flex-direction:row; align-items:center; justify-content:space-between; background-color:@surface-container-low; }
