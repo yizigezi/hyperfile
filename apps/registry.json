@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "repositories": [
-    "https://github.com/CoraTech-Wear/hyperapps-repo"
+    "https://github.com/CoraTech-Wear/hyperapps-repo",
+    "https://github.com/yizigezi/hyperbili-pen"
   ]
 }
