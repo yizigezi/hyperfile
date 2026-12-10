@@ -167,7 +167,15 @@ jobs:
             retry gh release upload "$TAG" HyperFile.amr release-manifest.json SHA256SUMS --clobber
           else
             echo "Creating rolling release $TAG."
-            retry gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
+            if ! retry gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
               --target "$GITHUB_SHA" $PRERELEASE_FLAG --title "$TAG" \
-              --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA"
+              --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA"; then
+              # A create request may succeed server-side while its response fails.
+              # Confirm whether the release now exists before deciding the job failed.
+              echo "Release creation did not return success; checking whether GitHub created it."
+              retry gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null
+              retry gh release edit "$TAG" --title "$TAG" \
+                --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA" $PRERELEASE_FLAG
+              retry gh release upload "$TAG" HyperFile.amr release-manifest.json SHA256SUMS --clobber
+            fi
           fi
