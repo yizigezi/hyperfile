@@ -1,8 +1,8 @@
 {
-  "name": "HyperFile",
+  "name": "HyperApps",
   "appid": "8026111800000002",
   "version": "0.1.0",
-  "description": "HyperFile",
+  "description": "HyperApps",
   "icon": "app_icon.png",
   "license": "GPL-3.0",
   "quickjs": {
