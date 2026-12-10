@@ -1,0 +1,50 @@
+<template>
+  <div class="app-page">
+    <div class="app-topbar">
+      <div class="icon-btn" @click="goBack"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
+      <text class="app-title">应用源设置</text>
+      <div class="top-spacer"></div>
+    </div>
+    <div class="component-settings-card">
+      <text class="section-heading">应用版本通道</text>
+      <text class="setting-description">普通应用按索引版本提供，测试应用按 GitHub Pre-release 提供。</text>
+      <text class="about-channel-label">当前通道：{{ channel === 'dev' ? '测试版' : '稳定版' }}</text>
+      <div class="about-channel-switch">
+        <div :class="channel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setChannel('stable')"><text>稳定版</text></div>
+        <div :class="channel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setChannel('dev')"><text>测试版</text></div>
+      </div>
+      <text v-if="status" class="setting-description">{{ status }}</text>
+    </div>
+  </div>
+</template>
+<script>
+import { fs } from '../../utils/FileSystem/FileSystem.js'
+const DIR = '/userdisk/HyperFile_Data/apps'
+const FILE = DIR + '/settings.json'
+export default {
+  name: 'app-store-settings',
+  data() { return { channel: 'stable', status: '' } },
+  created() { this.load() },
+  methods: {
+    async load() {
+      try {
+        const value = JSON.parse(String(await fs.readFile(FILE) || '{}'))
+        this.channel = value.channel === 'dev' ? 'dev' : 'stable'
+      } catch (e) { this.channel = 'stable' }
+    },
+    async setChannel(value) {
+      this.channel = value === 'dev' ? 'dev' : 'stable'
+      try {
+        await fs.mkdir(DIR)
+        await fs.writeFile(FILE, JSON.stringify({ channel: this.channel }))
+        this.status = '已保存应用源通道'
+      } catch (e) { this.status = '保存失败：' + (e && e.message ? e.message : e) }
+    },
+    goBack() { this.$page.finish() }
+  }
+}
+</script>
+<style lang="less">
+@import '../../styles/material.less';
+.component-settings-card { margin:18px; padding:18px; border-radius:14px; background-color:@surface-container; }
+</style>
