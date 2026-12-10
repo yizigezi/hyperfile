@@ -37,7 +37,7 @@ export async function addNotification(input) {
   }, input || {})
   const items = await readAll()
   items.unshift(item)
-  await writeAll(items.slice(0, 100))
+  try { await writeAll(items.slice(0, 100)) } catch (e) { console.log('[HyperApps][notifications] save failed:', e) }
   return item.id
 }
 
@@ -46,8 +46,7 @@ export async function updateNotification(id, patch) {
   const index = items.findIndex(item => item.id === id)
   if (index < 0) return false
   items[index] = Object.assign({}, items[index], patch || {}, { updatedAt: Date.now() })
-  await writeAll(items)
-  return true
+  try { await writeAll(items); return true } catch (e) { console.log('[HyperApps][notifications] update failed:', e); return false }
 }
 
 export async function completeNotification(id, message, failed) {
@@ -64,10 +63,10 @@ export async function getNotifications() {
 
 export async function removeNotification(id) {
   const items = await readAll()
-  await writeAll(items.filter(item => item.id !== id))
+  try { await writeAll(items.filter(item => item.id !== id)) } catch (e) { console.log('[HyperApps][notifications] remove failed:', e) }
 }
 
 export async function clearCompletedNotifications() {
   const items = await readAll()
-  await writeAll(items.filter(item => item.status === 'active'))
+  try { await writeAll(items.filter(item => item.status === 'active')) } catch (e) { console.log('[HyperApps][notifications] clear failed:', e) }
 }
