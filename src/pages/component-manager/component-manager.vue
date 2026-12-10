@@ -68,6 +68,7 @@ export default {
     }
   },
   methods: {
+    onShow() { this.loadSettings().then(() => this.refresh()) },
     async onLoad() {
       await this.loadSettings()
       await this.refresh()
