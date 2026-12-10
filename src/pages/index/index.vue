@@ -1135,7 +1135,7 @@ export default {
         const component = Array.isArray(registry.components) ? registry.components.find(item => item.id === 'hyperfile.video-player') : null
         const tag = component && (this.updateChannel === 'dev' ? component.latestDevTag : component.latestStableTag)
         this.componentReleases = tag ? [{
-          id: tag, tag_name: tag, name: '测试版 · ' + tag, published_at: component.updatedAt || '',
+          id: tag, tag_name: tag, name: (this.updateChannel === 'dev' ? '开发版 · ' : '稳定版 · ') + tag, published_at: component.updatedAt || '',
           assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
             name,
             browser_download_url: 'https://github.com/yizigezi/hyperfile/releases/download/' + encodeURIComponent(tag) + '/' + name
@@ -1304,7 +1304,7 @@ export default {
         script += 'cd ' + this.shellQuote(dir) + '\nsha256sum -c SHA256SUMS\n'
         await this.runComponentScript(script, 300000)
         const details = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
-        if (details.id !== 'hyperfile.video-player' || String(details.appId) !== '8026111800000010') throw new Error('组件身份不匹配，已拒绝安装')
+        if (details.id !== 'hyperfile.video-player' || String(details.appId) !== '8026111800000010' || details.channel !== this.updateChannel) throw new Error('组件身份或更新通道不匹配，已拒绝安装')
         if (!Array.isArray(details.platform) || details.platform.indexOf('youdao-x5') < 0 || !Array.isArray(details.architecture) || details.architecture.indexOf('armv7hf') < 0) throw new Error('组件不适用于当前设备')
         this.componentStatus = '校验通过，正在调用系统安装器…'
         const native = await import('hyperfile_local_ops').then(m => m.default || m)
