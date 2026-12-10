@@ -1,7 +1,7 @@
 <template>
   <div class="app-page">
     <div class="app-topbar">
-      <text class="app-title">HyperFile</text>
+      <text class="app-title">HyperApps</text>
       <div class="nav-segment">
         <div :class="page === 'local' ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('local')">
           <text :class="page === 'local' ? 'nav-label nav-label-active' : 'nav-label'">本地文件</text>
@@ -9,7 +9,7 @@
         <div :class="(page === 'settings' || page === 'about') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('settings')">
           <text :class="(page === 'settings' || page === 'about') ? 'nav-label nav-label-active' : 'nav-label'">设置</text>
         </div>
-        <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'app-store') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
+        <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'component-settings' || page === 'app-store' || page === 'app-store-settings') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
           <text :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'app-store') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
         </div>
       </div>
@@ -40,11 +40,17 @@
       <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="refreshComponents">
         <image class="material-icon" src="/assets/icons/refresh.png" />
       </div>
+      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="switchPage('component-settings')">
+        <image class="material-icon" src="/assets/icons/settings.png" />
+      </div>
       <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="switchPage('apps')">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
       <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="refreshAppStore">
         <image class="material-icon" src="/assets/icons/refresh.png" />
+      </div>
+      <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="switchPage('app-store-settings')">
+        <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
     </div>
 
@@ -259,7 +265,7 @@
           <div class="about-entry" @click="switchPage('about')">
             <image class="about-entry-icon" src="/assets/icons/info.png" />
             <div class="about-entry-text">
-              <text class="about-entry-title">关于 HyperFile</text>
+              <text class="about-entry-title">关于 HyperApps</text>
               <text class="about-entry-version">版本 {{ appVersion }}</text>
             </div>
             <text class="setting-chevron">查看</text>
@@ -349,11 +355,6 @@
     </div>
 
     <div class="page-body apps-body app-manager-body component-manager-body" v-else-if="page === 'component-manager'">
-      <div class="component-settings-shortcut">
-        <div class="icon-btn" @click="switchPage('component-settings')">
-          <image class="material-icon" src="/assets/icons/settings.png" />
-        </div>
-      </div>
       <div v-if="componentLoading" class="local-status"><text class="empty-text">正在获取组件列表…</text></div>
       <div v-else-if="componentError" class="local-status"><text class="error-text">{{ componentError }}</text></div>
       <div v-else-if="componentReleases.length === 0" class="local-status"><text class="empty-text">暂无可用组件版本</text></div>
@@ -397,10 +398,6 @@
         <div class="app-store-toolbar-copy">
           <text class="app-store-toolbar-title">应用源</text>
           <text class="app-store-toolbar-hint">普通应用来自统一索引，测试应用读取 GitHub Pre-release。</text>
-        </div>
-        <div class="app-store-channel-switch">
-          <div :class="appStoreChannel === 'stable' ? 'app-store-channel-option app-store-channel-option-active' : 'app-store-channel-option'" @click="setAppStoreChannel('stable')"><text>稳定版</text></div>
-          <div :class="appStoreChannel === 'dev' ? 'app-store-channel-option app-store-channel-option-active' : 'app-store-channel-option'" @click="setAppStoreChannel('dev')"><text>测试版</text></div>
         </div>
       </div>
       <div v-if="appStoreLoading" class="local-status"><text class="empty-text">正在读取应用源…</text></div>
@@ -461,11 +458,29 @@
       </div>
     </div>
 
-    <div class="page-body about-body" v-else-if="page === 'about'">
+    <div class="page-body component-settings-body" v-else-if="page === 'app-store-settings'">
+      <div class="component-settings-header">
+        <div class="icon-btn" @click="switchPage('app-store')">
+          <image class="material-icon" src="/assets/icons/arrow_back.png" />
+        </div>
+        <text class="component-settings-title">应用源设置</text>
+      </div>
+      <div class="component-settings-card">
+        <text class="section-heading">应用版本通道</text>
+        <text class="setting-description">选择应用源显示的版本。普通应用按索引版本提供，测试应用按 GitHub Pre-release 提供。</text>
+        <text class="about-channel-label">当前通道：{{ appStoreChannel === 'dev' ? '测试版' : '稳定版' }}</text>
+        <div class="about-channel-switch">
+          <div :class="appStoreChannel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setAppStoreChannel('stable')"><text>稳定版</text></div>
+          <div :class="appStoreChannel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setAppStoreChannel('dev')"><text>测试版</text></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-body about-body" v-else-if="page === 'about'>
       <div class="about-left">
         <div class="about-wordmark" :style="{flexDirection: 'row'}">
           <text class="about-word-hyper">Hyper</text>
-          <text class="about-word-file">File</text>
+          <text class="about-word-file">Apps</text>
         </div>
         <text class="about-version">版本 {{ appVersion }}</text>
         <text class="about-channel-label">更新通道</text>
@@ -2128,7 +2143,7 @@ export default {
 .app-store-channel-option-active text { color:@on-primary-container; font-weight:bold; }
 
 .component-manager-body { flex-direction:column; }
-.component-settings-shortcut { height:48px; padding-left:12px; flex-direction:row; align-items:center; }
+
 .component-settings-body,.app-update-body { flex:1; padding:12px 18px; }
 .component-settings-header,.app-update-header { height:48px; flex-direction:row; align-items:center; }
 .component-settings-title,.app-update-title { margin-left:12px; color:@on-surface; font-size:17px; font-weight:bold; }
