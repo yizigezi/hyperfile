@@ -20,11 +20,11 @@
         "stable",
         "dev"
       ],
-      "updatedAt": "2026-12-09T10:08:26.179Z",
+      "updatedAt": "2026-12-10T01:44:31.283Z",
       "latestStableTag": null,
       "latestStableCommit": null,
       "latestDevTag": "VIDEO-PLAYER-DEV",
-      "latestDevCommit": null
+      "latestDevCommit": "7b90d23e68c649253da81245c1e349f9a160eff1"
     }
   ]
 }
