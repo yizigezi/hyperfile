@@ -1,0 +1,152 @@
+<template>
+  <div class="app-page">
+    <div class="app-topbar">
+      <div class="icon-btn" @click="goBack"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
+      <text class="app-title">HyperApps 更新</text>
+      <div class="top-spacer"></div>
+      <div class="icon-btn" @click="openSettings"><image class="material-icon" src="/assets/icons/settings.png" /></div>
+    </div>
+    <scroller class="update-info-scroll" scroll-y="true" show-scrollbar="false">
+      <div class="app-update-card">
+        <text class="section-heading">{{ manifest ? (manifest.name || 'HyperApps') + ' · ' + (manifest.version || '未知版本') : '更新信息' }}</text>
+        <text class="app-update-state">{{ status === 'checking' ? '正在检测更新…' : (status === 'available' ? '发现可用更新' : (status === 'current' ? '当前已是最新版本' : (status === 'error' ? '更新检测失败' : '尚未检测'))) }}</text>
+        <text class="setting-description">更新频道：{{ channel === 'dev' ? '开发版（DEV）' : '稳定版（STABLE）' }}</text>
+        <text class="setting-description">当前版本：{{ build.version }}</text>
+        <text class="setting-description">当前提交：{{ build.commit }}</text>
+        <text class="setting-description">Release 版本：{{ manifest ? manifest.version : '—' }}</text>
+        <text class="setting-description">Release 提交：{{ manifest ? manifest.commit : '—' }}</text>
+        <text class="setting-description">来源分支：{{ manifest ? manifest.branch : '—' }}</text>
+        <text class="setting-description">构建时间：{{ manifest ? manifest.builtAt : '—' }}</text>
+        <text class="setting-description">安装包：{{ manifest ? manifest.asset : 'HyperFile.amr' }}</text>
+        <text class="setting-description">{{ message || 'Release 信息来自当前更新频道的发布清单。' }}</text>
+        <div class="primary-action" v-if="status === 'available' && !installing" @click="installUpdate"><text class="primary-action-label">下载并安装</text></div>
+        <div class="file-operation-button" v-else-if="status === 'error' || status === 'idle'" @click="checkUpdate"><text class="file-operation-label">重新检查</text></div>
+      </div>
+    </scroller>
+  </div>
+</template>
+<script>
+import { fs } from '../../utils/FileSystem/FileSystem.js'
+import BuildInfo from '../../utils/BuildInfo.js'
+import { addNotification, updateNotification, completeNotification } from '../../utils/Notifications.js'
+const APP_ID = '8026111800000002'
+const DIR = '/userdisk/HyperFile_Data/updates'
+const DATA_DIR = '/userdisk/HyperFile_Data'
+export default {
+  name: 'app-update',
+  data() {
+    return {
+      build: { version: BuildInfo.version || '0.1.0', commit: BuildInfo.commit || 'local' },
+      channel: 'stable', status: 'idle', manifest: null, message: '',
+      checking: false, installing: false
+    }
+  },
+  created() { this.loadSettings().then(() => this.checkUpdate()) },
+  methods: {
+    shellQuote(value) { return "'" + String(value).replace(/'/g, "'\\''") + "'" },
+    async getNative() { const m = await import('hyperfile_local_ops'); return m.default || m },
+    async loadSettings() {
+      try {
+        const value = JSON.parse(String(await fs.readFile(DATA_DIR + '/update-settings.json') || '{}'))
+        this.channel = value.channel === 'dev' ? 'dev' : 'stable'
+      } catch (e) { this.channel = 'stable' }
+      try {
+        const value = JSON.parse(String(await fs.readFile(DATA_DIR + '/components/settings.json') || '{}'))
+        this.proxyPrefix = String(value.proxyPrefix || '')
+      } catch (e) { this.proxyPrefix = '' }
+    },
+    assetUrl(url) { const prefix = String(this.proxyPrefix || '').trim(); return prefix ? prefix.replace(/\\/+$/, '') + '/' + url : url },
+    async runScript(script, timeoutMs) {
+      await fs.mkdir(DIR)
+      const path = DIR + '/update-task.sh'
+      await fs.writeFile(path, script)
+      const native = await this.getNative()
+      const task = await native.runScript(path)
+      const deadline = Date.now() + (timeoutMs || 180000)
+      while (Date.now() < deadline) {
+        const result = await native.taskStatus(task.taskId)
+        if (!result.running) {
+          if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '任务执行失败'))
+          return result
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      throw new Error('任务超时')
+    },
+    async download(url, output, timeout) {
+      const native = await this.getNative()
+      const ca = await native.ensureCaBundle()
+      const command = 'curl --cacert ' + this.shellQuote(ca) + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time ' + timeout + ' --proto "=https" --tlsv1.2 --output ' + this.shellQuote(output) + ' '
+      const primary = this.assetUrl(url)
+      let script = '#!/bin/sh\\nset -eu\\n'
+      if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(url) + '\\nfi\\n'
+      else script += command + this.shellQuote(url) + '\\n'
+      await this.runScript(script, timeout * 1000 + 30000)
+    },
+    async checkUpdate() {
+      if (this.checking) return
+      this.checking = true
+      this.status = 'checking'
+      try {
+        await this.loadSettings()
+        await fs.mkdir(DIR)
+        const tag = this.channel === 'dev' ? 'DEV-CHANNEL' : 'STABLE-CHANNEL'
+        const url = 'https://github.com/yizigezi/hyperfile/releases/download/' + tag + '/release-manifest.json'
+        const path = DIR + '/release-manifest.json'
+        await this.download(url, path, 60)
+        const value = JSON.parse(String(await fs.readFile(path) || '{}'))
+        if (String(value.appid || '') !== APP_ID || !value.commit || value.channel !== this.channel) throw new Error('更新清单身份、通道或提交号无效')
+        this.manifest = value
+        const local = String(this.build.commit || '').toLowerCase()
+        const remote = String(value.commit || '').toLowerCase()
+        this.status = local && (remote === local || remote.indexOf(local) === 0) ? 'current' : 'available'
+        this.message = this.status === 'available' ? '已找到 ' + tag + ' 更新，可以下载并安装。' : '当前已是最新版本。'
+      } catch (e) {
+        this.status = 'error'
+        this.message = '检查更新失败：' + (e && e.message ? e.message : e)
+      } finally { this.checking = false }
+    },
+    async installUpdate() {
+      if (this.installing || !this.manifest) return
+      this.installing = true
+      let notice = null
+      try {
+        notice = await addNotification({ title: 'HyperApps 更新', message: '正在准备下载更新文件…', progress: 5 })
+        const tag = this.channel === 'dev' ? 'DEV-CHANNEL' : 'STABLE-CHANNEL'
+        const base = 'https://github.com/yizigezi/hyperfile/releases/download/' + tag + '/'
+        const names = ['release-manifest.json', 'HyperFile.amr', 'SHA256SUMS']
+        const outputs = [DIR + '/release-manifest.json', DIR + '/HyperFile.amr', DIR + '/SHA256SUMS']
+        for (let i = 0; i < names.length; i++) {
+          await updateNotification(notice, { message: '正在下载 ' + names[i] + '（' + (i + 1) + '/3）', progress: 8 + i * 22 })
+          await this.download(base + names[i], outputs[i], 300)
+          await updateNotification(notice, { progress: 12 + (i + 1) * 22 })
+        }
+        await updateNotification(notice, { message: '正在校验更新包…', progress: 78 })
+        const check = '#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(DIR) + '\\nsha256sum -c SHA256SUMS\\n'
+        await this.runScript(check, 90000)
+        const value = JSON.parse(String(await fs.readFile(outputs[0]) || '{}'))
+        if (String(value.appid || '') !== APP_ID || String(value.commit || '') !== String(this.manifest.commit || '') || value.asset !== 'HyperFile.amr' || value.channel !== this.channel) throw new Error('更新包与清单不匹配')
+        await updateNotification(notice, { message: '校验通过，正在启动自更新器…', progress: 90 })
+        const native = await this.getNative()
+        const task = await native.updateAmr(outputs[1])
+        await completeNotification(notice, '自更新器已启动')
+        this.message = '更新器已启动，应用将在更新完成后重新启动。'
+        this.status = 'current'
+        this.$page.setTimeout(() => {}, 1)
+      } catch (e) {
+        this.message = '更新失败：' + (e && e.message ? e.message : e)
+        this.status = 'error'
+        if (notice) await completeNotification(notice, this.message, true)
+      } finally { this.installing = false }
+    },
+    openSettings() { $falcon.navTo('app-update-settings') },
+    goBack() { this.$page.finish() }
+  }
+}
+</script>
+<style lang="less">
+@import '../../styles/material.less';
+.update-info-scroll { flex:1; padding:12px 16px; }
+.app-update-card { padding:16px; border-radius:14px; background-color:@surface-container; }
+.app-update-state { margin:8px 0; color:@primary; font-size:13px; font-weight:bold; }
+</style>
