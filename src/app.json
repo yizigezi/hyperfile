@@ -7,6 +7,11 @@
     "shelf": "pages/shelf/shelf.vue",
     "shelf-settings": "pages/shelf-settings/shelf-settings.vue",
     "video-player": "pages/video-player/video-player.vue",
-    "component-manager": "pages/component-manager/component-manager.vue"
+    "component-manager": "pages/component-manager/component-manager.vue",
+    "component-settings": "pages/component-settings/component-settings.vue",
+    "app-store-settings": "pages/app-store-settings/app-store-settings.vue",
+    "app-update": "pages/app-update/app-update.vue",
+    "app-update-settings": "pages/app-update-settings/app-update-settings.vue",
+    "notifications": "pages/notifications/notifications.vue"
   }
 }
