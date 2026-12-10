@@ -2,7 +2,7 @@
   "id": "hyperfile.video-player",
   "name": "Video Player",
   "version": "0.1.0",
-  "description": "HyperFile 独立视频播放器 MiniApp",
+  "description": "HyperFile 独立视频播放器 MiniApp，支持稳定版与开发版通道",
   "appId": "8026111800000010",
   "platform": [
     "youdao-x5"
@@ -11,7 +11,7 @@
     "armv7hf"
   ],
   "runtime": "falcon-quickjs",
-  "channel": "beta",
+  "channel": "stable,dev",
   "entry": "video-player",
   "package": {
     "type": "amr",
