@@ -9,7 +9,7 @@
         <div :class="(page === 'settings' || page === 'about') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('settings')">
           <text :class="(page === 'settings' || page === 'about') ? 'nav-label nav-label-active' : 'nav-label'">设置</text>
         </div>
-        <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
+        <div :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager' || page === 'app-store') ? 'nav-item nav-item-active' : 'nav-item'" @click="switchPage('apps')">
           <text :class="(page === 'apps' || page === 'app-manager' || page === 'component-manager') ? 'nav-label nav-label-active' : 'nav-label'">应用</text>
         </div>
       </div>
@@ -1182,9 +1182,9 @@ export default {
       const primary = this.componentAssetUrl(url)
       const caOption = await this.componentCurlCaOption()
       const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time ' + String(timeoutMs || 90) + ' --proto "=https" --tlsv1.2 --output ' + this.shellQuote(outputPath) + ' '
-      let script = '#!/bin/sh\\nset -eu\\n'
-      if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\\n  ' + command + this.shellQuote(url) + '\\nfi\\n'
-      else script += command + this.shellQuote(url) + '\\n'
+      let script = '#!/bin/sh\nset -eu\n'
+      if (primary !== url) script += 'if ! ' + command + this.shellQuote(primary) + '; then\n  ' + command + this.shellQuote(url) + '\nfi\n'
+      else script += command + this.shellQuote(url) + '\n'
       await this.runComponentScript(script, (Number(timeoutMs) || 90) * 1000 + 30000)
     },
     async setAppStoreChannel(channel) {
@@ -1229,7 +1229,7 @@ export default {
         const entries = []
         for (let i = 0; i < registry.repositories.length; i++) {
           const repoUrl = String(registry.repositories[i] || '')
-          const match = repoUrl.match(/^https:\\/\\/github\\.com\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)\\/?$/)
+          const match = repoUrl.match(/^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/?$/)
           if (!match) continue
           const owner = match[1]
           const repo = match[2]
@@ -1243,7 +1243,7 @@ export default {
               if (!item || !/^[a-z0-9][a-z0-9._-]*$/.test(String(item.id || '')) ||
                   !/^[0-9]{16}$/.test(String(item.appid || '')) ||
                   item.platform !== 'youdao-x5' || item.arch !== 'armv7hf' ||
-                  !/^apps\\/[a-z0-9][a-z0-9._-]*\\/[^/]+\\.zip$/.test(String(item.package || '')) ||
+                  !/^apps\/[a-z0-9][a-z0-9._-]*\/[^/]+\.zip$/.test(String(item.package || '')) ||
                   !/^[a-fA-F0-9]{64}$/.test(String(item.sha256 || '')) || !(Number(item.size) > 0)) continue
               entries.push({
                 key: owner + '/' + repo + ':' + item.id + ':' + item.version,
@@ -1266,12 +1266,12 @@ export default {
               const assets = Array.isArray(release.assets) ? release.assets : []
               const manifestAsset = assets.find(asset => asset.name === 'release-manifest.json')
               const checksumAsset = assets.find(asset => asset.name === 'SHA256SUMS')
-              const amrAssets = assets.filter(asset => /\\.amr$/i.test(String(asset.name || '')))
+              const amrAssets = assets.filter(asset => /\.amr$/i.test(String(asset.name || '')))
               if (!manifestAsset || !checksumAsset || amrAssets.length !== 1) continue
               entries.push({
                 key: owner + '/' + repo + ':' + release.tag_name,
                 id: repo, name: release.name || repo, description: String(release.body || '').slice(0, 220),
-                appid: '', version: String(release.tag_name || ''), channel: release.prerelease ? 'dev' : 'stable',
+                appid: '8026111800000001', version: String(release.tag_name || ''), channel: release.prerelease ? 'dev' : 'stable',
                 sourceType: 'release', repository: owner + '/' + repo,
                 packageUrl: amrAssets[0].browser_download_url,
                 packageName: amrAssets[0].name,
@@ -1317,10 +1317,10 @@ export default {
           if (!app.packageUrl || !app.sha256 || !(app.size > 0) || !/^[0-9]{16}$/.test(app.appid)) throw new Error('应用索引元数据不完整')
           await this.appStoreFetchFile(app.packageUrl, localPath, 180)
           const fileName = localPath.slice(localPath.lastIndexOf('/') + 1)
-          const script = '#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(dir) + '\\n' +
-            'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\\n' +
-            '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(app.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\\n' +
-            'echo ' + this.shellQuote(app.sha256 + '  ' + fileName) + ' | sha256sum -c -\\n'
+          const script = '#!/bin/sh\nset -eu\ncd ' + this.shellQuote(dir) + '\n' +
+            'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\n' +
+            '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(app.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\n' +
+            'echo ' + this.shellQuote(app.sha256 + '  ' + fileName) + ' | sha256sum -c -\n'
           await this.runComponentScript(script, 180000)
         } else {
           const manifestPath = dir + '/release-manifest.json'
@@ -1332,17 +1332,17 @@ export default {
               manifest.tag !== app.version || manifest.channel !== this.appStoreChannel ||
               manifest.platform !== 'youdao-x5' || manifest.arch !== 'armv7hf' ||
               !/^[a-fA-F0-9]{64}$/.test(String(manifest.sha256 || '')) || !(Number(manifest.size) > 0) ||
-              !/^[^/]+\\.amr$/i.test(String(manifest.package || ''))) throw new Error('测试版应用清单校验失败，已拒绝安装')
+              !/^[^/]+\.amr$/i.test(String(manifest.package || ''))) throw new Error('测试版应用清单校验失败，已拒绝安装')
           const assetUrl = app.packageUrl
           const packageName = String(manifest.package)
           if (packageName !== app.packageName) throw new Error('Release 安装包名称与清单不一致')
           await this.appStoreFetchFile(assetUrl, localPath, 180)
           const fileName = localPath.slice(localPath.lastIndexOf('/') + 1)
-          const script = '#!/bin/sh\\nset -eu\\ncd ' + this.shellQuote(dir) + '\\n' +
-            'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\\n' +
-            '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(manifest.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\\n' +
-            'grep -F ' + this.shellQuote(manifest.sha256 + '  ' + packageName) + ' ' + this.shellQuote(checksumPath) + ' >/dev/null || { echo "校验文件与清单不匹配"; exit 1; }\\n' +
-            'echo ' + this.shellQuote(manifest.sha256 + '  ' + fileName) + ' | sha256sum -c -\\n'
+          const script = '#!/bin/sh\nset -eu\ncd ' + this.shellQuote(dir) + '\n' +
+            'ACTUAL_SIZE="$(wc -c < ' + this.shellQuote(fileName) + ' | tr -d " ")"\n' +
+            '[ "$ACTUAL_SIZE" = ' + this.shellQuote(String(manifest.size)) + ' ] || { echo "包大小校验失败"; exit 1; }\n' +
+            'grep -F ' + this.shellQuote(manifest.sha256 + '  ' + packageName) + ' ' + this.shellQuote(checksumPath) + ' >/dev/null || { echo "校验文件与清单不匹配"; exit 1; }\n' +
+            'echo ' + this.shellQuote(manifest.sha256 + '  ' + fileName) + ' | sha256sum -c -\n'
           await this.runComponentScript(script, 180000)
           app.appid = String(manifest.appid)
         }
