@@ -59,7 +59,6 @@ import { beginTextEdit } from '../../utils/FalconTextInput.js'
 
 const APP_ID = '8026111800000010'
 const COMPONENT_ID = 'hyperfile.video-player'
-const REGISTRY_URL = 'https://raw.githubusercontent.com/yizigezi/hyperfile/feature/component-ecosystem/components/registry.json'
 const DATA_DIR = '/userdisk/HyperFile_Data/components'
 const SETTINGS_FILE = DATA_DIR + '/settings.json'
 const REGISTRY_FILE = DATA_DIR + '/registry.json'
