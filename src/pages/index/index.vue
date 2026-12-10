@@ -7,7 +7,7 @@
           <text class="welcome-word-apps">Apps</text>
         </div>
         <div class="welcome-next" @click="finishFirstLaunch">
-          <image class="welcome-next-icon" src="/assets/icons/arrow_forward.png" />
+          <image class="welcome-next-icon" src="/assets/icons/chevron_right.png" />
         </div>
       </div>
     </div>
