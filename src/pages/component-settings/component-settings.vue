@@ -4,6 +4,7 @@
       <div class="icon-btn" @click="goBack"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
       <text class="app-title">组件源设置</text>
       <div class="top-spacer"></div>
+      <div class="icon-btn" @click="openNotifications"><image class="material-icon" src="/assets/icons/history.png" /></div>
     </div>
     <div class="component-settings-card">
       <text class="section-heading">下载源</text>
@@ -46,6 +47,7 @@ export default {
         this.status = '组件下载源已保存'
       } catch (e) { this.status = '保存失败：' + (e && e.message ? e.message : e) }
     },
+    openNotifications() { $falcon.navTo('notifications') },
     goBack() { this.$page.finish() }
   }
 }
