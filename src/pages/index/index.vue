@@ -411,6 +411,11 @@
           <text class="about-word-file">File</text>
         </div>
         <text class="about-version">版本 {{ appVersion }}</text>
+        <text class="about-channel-label">更新通道</text>
+        <div class="about-channel-switch">
+          <div :class="updateChannel === 'stable' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('stable')"><text>稳定版</text></div>
+          <div :class="updateChannel === 'dev' ? 'about-channel-option about-channel-option-active' : 'about-channel-option'" @click="setUpdateChannel('dev')"><text>开发版</text></div>
+        </div>
         <text class="about-update-status" @click="updateStatus === 'available' ? switchPage('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检查更新…' : (updateStatus === 'available' ? '发现新版本，点击查看' : (updateStatus === 'current' ? '已是最新版本' : (updateStatus === 'error' ? '检查更新失败，点击重试' : '检查更新'))) }}</text>
       </div>
       <div class="about-right-panel">
@@ -447,7 +452,8 @@
         <text class="app-update-title">更新 HyperFile</text>
       </div>
       <div class="app-update-card">
-        <text class="section-heading">发现测试版更新</text>
+        <text class="section-heading">发现{{ updateChannel === 'dev' ? '开发版' : '稳定版' }}更新</text>
+        <text class="setting-description">当前通道：{{ updateChannel === 'dev' ? 'DEV' : 'STABLE' }}</text>
         <text class="setting-description">当前提交：{{ buildCommit }}</text>
         <text class="setting-description">最新提交：{{ appUpdateManifest ? appUpdateManifest.commit : '—' }}</text>
         <text class="setting-description">版本：{{ appUpdateManifest ? appUpdateManifest.version : '—' }}</text>
@@ -812,7 +818,8 @@ export default {
       appUpdateManifest: null,
       appUpdateStatus: '',
       appUpdateChecking: false,
-      appUpdateInstalling: false
+      appUpdateInstalling: false,
+      updateChannel: 'stable'
     }
   },
   // 首次加载由 Vue created 触发（必火）；页面钩子双保险：
@@ -1124,7 +1131,7 @@ export default {
         await this.runComponentScript(script, 120000)
         const registry = JSON.parse(String(await fs.readFile(registryPath) || '{}'))
         const component = Array.isArray(registry.components) ? registry.components.find(item => item.id === 'hyperfile.video-player') : null
-        const tag = component && component.latestBetaTag
+        const tag = component && (this.updateChannel === 'dev' ? component.latestDevTag : component.latestStableTag)
         this.componentReleases = tag ? [{
           id: tag, tag_name: tag, name: '测试版 · ' + tag, published_at: component.updatedAt || '',
           assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
@@ -1137,7 +1144,7 @@ export default {
         const apps = Array.isArray(result) ? result : (result && Array.isArray(result.apps) ? result.apps : [])
         this.componentInstalled = apps.some(app => String(app.appid || app.appId || '') === '8026111800000010')
         this.componentSelected = this.componentReleases.length ? this.componentReleases[0] : null
-        if (!this.componentReleases.length) this.componentStatus = '当前注册表没有可用的测试版组件'
+        if (!this.componentReleases.length) this.componentStatus = '当前通道没有可用的视频播放器组件'
       } catch (e) {
         this.componentError = '读取组件列表失败：' + (e && e.message ? e.message : e)
       } finally { this.componentLoading = false }
@@ -1152,6 +1159,30 @@ export default {
         const settings = JSON.parse(String(raw || '{}'))
         this.componentProxyPrefix = String(settings.proxyPrefix || '')
       } catch (e) { this.componentProxyPrefix = '' }
+      try {
+        const raw = await fs.readFile('/userdisk/HyperFile_Data/update-settings.json')
+        const settings = JSON.parse(String(raw || '{}'))
+        this.updateChannel = settings.channel === 'dev' ? 'dev' : 'stable'
+      } catch (e) { this.updateChannel = 'stable' }
+    },
+    async setUpdateChannel(channel) {
+      const next = channel === 'dev' ? 'dev' : 'stable'
+      if (this.updateChannel === next) return
+      this.updateChannel = next
+      this.updateStatus = 'idle'
+      this.appUpdateManifest = null
+      this.appUpdateStatus = ''
+      try {
+        const dir = '/userdisk/HyperFile_Data'
+        await fs.mkdir(dir)
+        await fs.writeFile(dir + '/update-settings.json', JSON.stringify({ channel: next }))
+        this.showToast('已切换到' + (next === 'dev' ? '开发版' : '稳定版') + '通道')
+      } catch (e) {
+        this.updateStatus = 'error'
+        this.appUpdateStatus = '保存更新通道失败：' + (e && e.message ? e.message : e)
+        return
+      }
+      this.checkAppUpdate()
     },
     async checkAppUpdate() {
       if (this.appUpdateChecking || this.updateStatus === 'available' || this.updateStatus === 'current') return
@@ -1163,7 +1194,8 @@ export default {
         await fs.mkdir(dir)
         const manifestPath = dir + '/release-manifest.json'
         const caOption = await this.componentCurlCaOption()
-        const url = 'https://github.com/yizigezi/hyperfile/releases/download/DEV-CHANNEL/release-manifest.json'
+        const channelTag = this.updateChannel === 'dev' ? 'DEV-CHANNEL' : 'STABLE-CHANNEL'
+        const url = 'https://github.com/yizigezi/hyperfile/releases/download/' + channelTag + '/release-manifest.json'
         const command = 'curl ' + caOption + ' --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 60 --proto "=https" --tlsv1.2 --output ' + this.shellQuote(manifestPath) + ' '
         const primary = this.componentAssetUrl(url)
         let script = '#!/bin/sh\nset -eu\n'
@@ -1177,7 +1209,7 @@ export default {
         const remoteCommit = String(manifest.commit || '').toLowerCase()
         this.updateStatus = localCommit && (remoteCommit === localCommit || remoteCommit.indexOf(localCommit) === 0) ? 'current' : 'available'
         if (this.updateStatus === 'available') {
-          this.appUpdateStatus = '已找到 DEV-CHANNEL 测试版更新，可以下载并安装。'
+          this.appUpdateStatus = '已找到 ' + channelTag + ' 更新，可以下载并安装。'
           this.page = 'app-update'
         }
       } catch (e) {
@@ -1194,7 +1226,8 @@ export default {
       const manifestPath = dir + '/release-manifest.json'
       const sumsPath = dir + '/SHA256SUMS'
       try {
-        const base = 'https://github.com/yizigezi/hyperfile/releases/download/DEV-CHANNEL/'
+        const channelTag = this.updateChannel === 'dev' ? 'DEV-CHANNEL' : 'STABLE-CHANNEL'
+        const base = 'https://github.com/yizigezi/hyperfile/releases/download/' + channelTag + '/'
         const urls = [base + 'release-manifest.json', base + 'HyperFile.amr', base + 'SHA256SUMS']
         const outputs = [manifestPath, amrPath, sumsPath]
         const caOption = await this.componentCurlCaOption()
@@ -1208,7 +1241,7 @@ export default {
         script += 'cd ' + this.shellQuote(dir) + '\nsha256sum -c SHA256SUMS\n'
         await this.runComponentScript(script, 360000)
         const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
-        if (String(manifest.appid || '') !== HYPERFILE_APP_ID || String(manifest.commit || '') !== String(this.appUpdateManifest.commit || '') || manifest.asset !== 'HyperFile.amr') throw new Error('更新包与清单不匹配')
+        if (String(manifest.appid || '') !== HYPERFILE_APP_ID || String(manifest.commit || '') !== String(this.appUpdateManifest.commit || '') || manifest.asset !== 'HyperFile.amr' || manifest.channel !== this.updateChannel) throw new Error('更新包与清单不匹配')
         this.appUpdateStatus = '正在启动自更新器…'
         const native = await import('hyperfile_local_ops').then(m => m.default || m)
         const task = await native.updateAmr(amrPath)
@@ -1816,6 +1849,12 @@ export default {
 .component-settings-title,.app-update-title { margin-left:12px; color:@on-surface; font-size:17px; font-weight:bold; }
 .component-settings-card,.app-update-card { padding:16px; background-color:@surface-container; border-radius:12px; }
 .component-settings-value { margin:12px 0; padding:10px; background-color:@surface; border-radius:8px; color:@on-surface; font-size:12px; }
+.about-channel-label { margin-top:12px; color:@on-surface-variant; font-size:11px; }
+.about-channel-switch { margin-top:6px; flex-direction:row; }
+.about-channel-option { min-width:62px; height:30px; margin-right:6px; padding:0 10px; align-items:center; justify-content:center; border-radius:15px; background-color:@surface-container; }
+.about-channel-option text { color:@on-surface-variant; font-size:11px; }
+.about-channel-option-active { background-color:@primary-container; }
+.about-channel-option-active text { color:@on-primary-container; font-weight:bold; }
 .about-update-status { margin-top:8px; color:@primary; font-size:12px; }
 .component-manager-toolbar { min-height:48px; padding:6px 16px; flex-direction:row; align-items:center; justify-content:space-between; background-color:@surface-container-low; }
 .component-manager-toolbar-copy { flex:1; flex-direction:column; }
