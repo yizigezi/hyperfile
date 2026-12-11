@@ -10,7 +10,8 @@
 #include "app_manager.h"
 #include "cacert_bundle.h"
 #include <errno.h>
-#include <fcntl.h>\n#include <dirent.h>
+#include <fcntl.h>
+#include <dirent.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdint.h>
@@ -127,7 +128,8 @@ static int write_status(const char *path, int code)
     if (n < 0 || (size_t)n >= sizeof(tmp)) { errno = ENAMETOOLONG; return -1; }
     fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd < 0) return -1;
-    n = snprintf(value, sizeof(value), "%d\n", code);
+    n = snprintf(value, sizeof(value), "%d
+", code);
     if (write(fd, value, (size_t)n) != n || fsync(fd) != 0) {
         saved = errno ? errno : EIO; close(fd); unlink(tmp); errno = saved; return -1;
     }
@@ -157,42 +159,51 @@ static void task_worker(const char *path, int operation, const char *log_path,
     }
     if (operation == TASK_SELF_UPDATE) {
         if (hf_amr_start_update_from_path(path) != 0) {
-            dprintf(STDERR_FILENO, "HyperFile 自更新启动失败：%s\n", strerror(errno));
+            dprintf(STDERR_FILENO, "HyperFile 自更新启动失败：%s
+", strerror(errno));
             goto done;
         }
-        dprintf(STDOUT_FILENO, "HyperFile 自更新流程已启动\n");
+        dprintf(STDOUT_FILENO, "HyperFile 自更新流程已启动
+");
         code = 0;
         goto done;
     } else if (operation == TASK_RUN_SCRIPT) {
         if (lstat(path, &st) != 0) {
-            dprintf(STDERR_FILENO, "lstat failed: %s\n", strerror(errno));
+            dprintf(STDERR_FILENO, "lstat failed: %s
+", strerror(errno));
             goto done;
         }
         if (!S_ISREG(st.st_mode)) {
-            dprintf(STDERR_FILENO, "拒绝执行：目标不是普通文件\n");
+            dprintf(STDERR_FILENO, "拒绝执行：目标不是普通文件
+");
             goto done;
         }
         if (!(st.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH))) {
             if (chmod(path, st.st_mode | S_IXUSR | S_IXGRP | S_IXOTH) != 0) {
-                dprintf(STDERR_FILENO, "chmod +x failed: %s\n", strerror(errno));
+                dprintf(STDERR_FILENO, "chmod +x failed: %s
+", strerror(errno));
                 goto done;
             }
-            dprintf(STDOUT_FILENO, "[HyperFile] 已添加执行权限\n");
+            dprintf(STDOUT_FILENO, "[HyperFile] 已添加执行权限
+");
         }
     } else if (operation == TASK_INSTALL_AMR) {
         if (lstat(path, &st) != 0) {
-            dprintf(STDERR_FILENO, "lstat failed: %s\n", strerror(errno));
+            dprintf(STDERR_FILENO, "lstat failed: %s
+", strerror(errno));
             goto done;
         }
         if (!S_ISREG(st.st_mode) || (st.st_mode & S_IFMT) == S_IFLNK) {
-            dprintf(STDERR_FILENO, "拒绝安装：目标不是普通文件\n");
+            dprintf(STDERR_FILENO, "拒绝安装：目标不是普通文件
+");
             goto done;
         }
     }
 
     child = fork();
     if (child < 0) {
-        dprintf(STDERR_FILENO, "fork failed: %s\n", strerror(errno));
+        dprintf(STDERR_FILENO, "fork failed: %s
+", strerror(errno));
         goto done;
     }
     if (child == 0) {
@@ -212,12 +223,14 @@ static void task_worker(const char *path, int operation, const char *log_path,
                 execl("/bin/sh", "sh", path, (char *)NULL);
             }
         }
-        dprintf(STDERR_FILENO, "exec failed: %s\\n", strerror(errno));
+        dprintf(STDERR_FILENO, "exec failed: %s\
+", strerror(errno));
         _exit(127);
     }
     while (waitpid(child, &status, 0) < 0) {
         if (errno == EINTR) continue;
-        dprintf(STDERR_FILENO, "waitpid failed: %s\n", strerror(errno));
+        dprintf(STDERR_FILENO, "waitpid failed: %s
+", strerror(errno));
         goto done;
     }
     if (WIFEXITED(status)) code = WEXITSTATUS(status);
@@ -864,7 +877,8 @@ static JSValue js_build_pages(JSContext *ctx, JSValueConst this_val,
         const char *end = text + strlen(text);
         while (logical <= end) {
             const char *newline = logical;
-            while (newline < end && *newline != '\n') newline++;
+            while (newline < end && *newline != '
+') newline++;
             size_t line_length = (size_t)(newline - logical);
             size_t line_start = 0;
 
@@ -968,7 +982,8 @@ static JSValue js_build_pages(JSContext *ctx, JSValueConst this_val,
         for (size_t i = start; i < end; i++) {
             memcpy(page + used, display_lines[i].text, display_lines[i].length);
             used += display_lines[i].length;
-            if (i + 1 < end) page[used++] = '\n';
+            if (i + 1 < end) page[used++] = '
+';
         }
         page[used] = '\0';
         JS_SetPropertyUint32(ctx, pages, (uint32_t)(start / (size_t)lines_per_page),
@@ -1128,7 +1143,9 @@ static int module_init(JSContext *ctx, JSModuleDef *m)
     JS_SetPropertyStr(ctx, api, "buildPages", JS_NewCFunction(ctx, js_build_pages, "buildPages", 3));
     JS_SetPropertyStr(ctx, api, "readBinary", JS_NewCFunction(ctx, js_read_binary, "readBinary", 1));
     JS_SetPropertyStr(ctx, api, "fileInfo", JS_NewCFunction(ctx, js_file_info, "fileInfo", 1));
-    JS_SetPropertyStr(ctx, api, "readRange", JS_NewCFunction(ctx, js_read_range, "readRange", 3));\n    JS_SetPropertyStr(ctx, api, "copyPath", JS_NewCFunction(ctx, js_copy_path, "copyPath", 2));\n    JS_SetPropertyStr(ctx, api, "renamePath", JS_NewCFunction(ctx, js_rename_path, "renamePath", 2));
+    JS_SetPropertyStr(ctx, api, "readRange", JS_NewCFunction(ctx, js_read_range, "readRange", 3));
+    JS_SetPropertyStr(ctx, api, "copyPath", JS_NewCFunction(ctx, js_copy_path, "copyPath", 2));
+    JS_SetPropertyStr(ctx, api, "renamePath", JS_NewCFunction(ctx, js_rename_path, "renamePath", 2));
     JS_SetModuleExport(ctx, m, "default", api);
     return 0;
 }
