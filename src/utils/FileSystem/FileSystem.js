@@ -102,90 +102,9 @@ async function shellOk(command) {
     return out.trim() === '1';
 }
 
-// ---- execShell 兜底 fs ----
-
-function shellDirents(output, dirPath) {
-    const lines = output.split(/\r?\n/).filter(Boolean);
-
-    if (lines.some(line => /^(ls:|cannot access|permission denied|not found)/i.test(line.trim()))) {
-        throw new Error(lines.join('\n'));
-    }
-
-    const base = String(dirPath).replace(/\/+$/, '');
-    return lines.map(line => {
-        const isDirectory = line.endsWith('/');
-        const name = isDirectory ? line.slice(0, -1) : line;
-        return {
-            name,
-            path: base + '/' + name,
-            isDirectory() {
-                return isDirectory;
-            },
-            isFile() {
-                return !isDirectory;
-            }
-        };
-    }).filter(entry => entry.name && entry.name !== '.' && entry.name !== '..');
-}
-
-const fsLike = {
-    async readdir(path, options = {}) {
-        // -A omits . and ..; -p appends '/' to directory names. This avoids
-        // relying on Node Dirent objects or unsupported fs.readdir options.
-        const output = await execShell('LC_ALL=C ls -1Ap ' + shellQuote(path) + ' 2>&1');
-        const entries = shellDirents(output, path);
-        return options.withFileTypes ? entries : entries.map(entry => entry.name);
-    },
-
-    async stat(path) {
-        const quoted = shellQuote(path);
-        const isDirectory = await shellOk('test -d ' + quoted);
-        let size = 0;
-        if (!isDirectory) {
-            const out = await execShell('wc -c < ' + quoted + ' 2>&1');
-            size = parseInt(out.trim(), 10) || 0;
-        }
-        // mtimeMs 在 shell 兜底下不提供（调用面只消费 size）。
-        return {
-            size,
-            mode: 0,
-            mtimeMs: 0,
-            isFile: !isDirectory,
-            isDirectory
-        };
-    },
-
-    async exists(path) {
-        return shellOk('test -e ' + shellQuote(path));
-    },
-
-    async mkdir(path) {
-        return shellOk('mkdir -p ' + shellQuote(path));
-    },
-
-    async rm(path) {
-        return shellOk('rm -rf ' + shellQuote(path));
-    },
-
-    async unlink(path) {
-        return shellOk('rm -f ' + shellQuote(path));
-    },
-
-    async readFile(path) {
-        // cat preserves UTF-8 text and does not require the unavailable fs module.
-        return execShell('cat ' + shellQuote(path) + ' 2>&1');
-    },
-
-    async writeFile(path, data) {
-        await execShell(
-            'printf %s ' + shellQuote(data) + ' > ' + shellQuote(path)
-        );
-    }
-};
-
 // ---- 原生 fs 探测与统一入口 ----
 
-let fsModuleState = undefined; // undefined=未探测, null=不可用, 否则=fs 模块对象
+let fsModuleState = undefined;
 
 async function nativeFs() {
     if (fsModuleState !== undefined) return fsModuleState;
@@ -197,15 +116,27 @@ async function nativeFs() {
             return mod;
         }
     } catch (error) {
-        // 模块不存在（未内置 jsapi 且插件未加载）
+        // 由下方统一错误报告平台能力缺失。
     }
     fsModuleState = null;
     return null;
 }
 
-/** 返回实际生效的 fs 实现：原生模块优先，execShell 兜底。 */
 async function getFs() {
-    return (await nativeFs()) || fsLike;
+    const impl = await nativeFs();
+    if (!impl) {
+        throw new Error('当前设备未加载原生 fs JSAPI；已禁用 execShell 文件操作回退');
+    }
+    return impl;
+}
+
+async function copyPath(source, destination) {
+    const native = await import('hyperfile_local_ops');
+    const api = native && (native.default || native);
+    if (!api || typeof api.copyPath !== 'function') {
+        throw new Error('当前版本的 hyperfile_local_ops 不支持原生 copyPath');
+    }
+    return api.copyPath(source, destination);
 }
 
 /** Promise 风格 fs 兼容层，形状与原生 fs 模块一致。 */
