@@ -1093,6 +1093,26 @@ static JSValue js_copy_path(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+
+static JSValue js_rename_path(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    const char *source, *destination;
+    int result, saved;
+    (void)this_val;
+    if (argc < 2) return JS_ThrowTypeError(ctx, "renamePath requires source and destination");
+    source = JS_ToCString(ctx, argv[0]);
+    if (!source) return JS_EXCEPTION;
+    destination = JS_ToCString(ctx, argv[1]);
+    if (!destination) { JS_FreeCString(ctx, source); return JS_EXCEPTION; }
+    result = rename(source, destination);
+    saved = errno;
+    JS_FreeCString(ctx, source);
+    JS_FreeCString(ctx, destination);
+    if (result != 0) return JS_ThrowTypeError(ctx, "renamePath failed: %s", strerror(saved));
+    return JS_UNDEFINED;
+}
+
 static int module_init(JSContext *ctx, JSModuleDef *m)
 {
     JSValue api = JS_NewObject(ctx);
@@ -1108,7 +1128,7 @@ static int module_init(JSContext *ctx, JSModuleDef *m)
     JS_SetPropertyStr(ctx, api, "buildPages", JS_NewCFunction(ctx, js_build_pages, "buildPages", 3));
     JS_SetPropertyStr(ctx, api, "readBinary", JS_NewCFunction(ctx, js_read_binary, "readBinary", 1));
     JS_SetPropertyStr(ctx, api, "fileInfo", JS_NewCFunction(ctx, js_file_info, "fileInfo", 1));
-    JS_SetPropertyStr(ctx, api, "readRange", JS_NewCFunction(ctx, js_read_range, "readRange", 3));\n    JS_SetPropertyStr(ctx, api, "copyPath", JS_NewCFunction(ctx, js_copy_path, "copyPath", 2));
+    JS_SetPropertyStr(ctx, api, "readRange", JS_NewCFunction(ctx, js_read_range, "readRange", 3));\n    JS_SetPropertyStr(ctx, api, "copyPath", JS_NewCFunction(ctx, js_copy_path, "copyPath", 2));\n    JS_SetPropertyStr(ctx, api, "renamePath", JS_NewCFunction(ctx, js_rename_path, "renamePath", 2));
     JS_SetModuleExport(ctx, m, "default", api);
     return 0;
 }
