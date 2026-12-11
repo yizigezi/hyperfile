@@ -671,7 +671,7 @@
 
 <script>
 import FlQrcode from 'falcon-ui/src/packages/qr-code/index.vue'
-import { fs, execShell } from '../../utils/FileSystem/FileSystem.js'
+import { fs, copyPath } from '../../utils/FileSystem/FileSystem.js'
 import { withTimeout } from '../../utils/async.js'
 import { setReaderTarget, getReaderSettings, loadReaderSettings } from '../../utils/ReaderSession.js'
 import { addBook } from '../../utils/Bookshelf.js'
