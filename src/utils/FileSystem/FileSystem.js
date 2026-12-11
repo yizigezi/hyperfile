@@ -101,7 +101,6 @@ async function readTextFile(path) {
 }
 
 export {
-    execShell,
     fs,
     getFs,
     readDirectory,
