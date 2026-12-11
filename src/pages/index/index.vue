@@ -1692,8 +1692,8 @@ export default {
           this.showToast('目标位置已有同名项目')
           return
         }
-        const command = this.clipboardIsDirectory ? 'cp -R -f ' : 'cp -f '
-        await execShell(command + this.shellQuote(source) + ' ' + this.shellQuote(destination))
+
+        await copyPath(source, destination)
         this.showToast('已粘贴到当前目录')
         this.refreshLocal()
       } catch (e) {
@@ -1858,7 +1858,7 @@ export default {
           this.showToast('目标位置已有同名项目')
           return
         }
-        await execShell('mv ' + this.shellQuote(entry.path) + ' ' + this.shellQuote(destination))
+        await renamePath(entry.path, destination)
         this.showToast('已重命名为 ' + name)
         this.refreshLocal()
       } catch (e) {
