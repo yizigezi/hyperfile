@@ -10,7 +10,7 @@
  * 加入书架时即按当前字号/行距完成分页与章节识别，阅读时按需读 chunk，
  * 打开书籍只需读 shelf.json + 一个 chunk，最大限度降低加载时间。
  */
-import { fs, execShell } from './FileSystem/FileSystem.js'
+import { fs, copyPath } from './FileSystem/FileSystem.js'
 import { buildPages, buildPagesNative } from './JsPagination.js'
 import { parseBookFile } from './BookFormats.js'
 
@@ -48,10 +48,6 @@ export function paginationOptions(settings) {
     unitsPerLine: Math.max(8, Math.floor(TEXT_WIDTH / (settings.fontSize / 2))),
     linesPerPage: Math.max(1, Math.floor(TEXT_HEIGHT / (settings.fontSize * settings.lineHeight)))
   }
-}
-
-function shellQuote(value) {
-  return "'" + String(value).replace(/'/g, "'\\''") + "'"
 }
 
 async function migrateLegacyShelf() {
