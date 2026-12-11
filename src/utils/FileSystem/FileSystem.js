@@ -139,6 +139,15 @@ async function copyPath(source, destination) {
     return api.copyPath(source, destination);
 }
 
+async function renamePath(source, destination) {
+    const native = await import('hyperfile_local_ops');
+    const api = native && (native.default || native);
+    if (!api || typeof api.renamePath !== 'function') {
+        throw new Error('当前版本的 hyperfile_local_ops 不支持原生 renamePath');
+    }
+    return api.renamePath(source, destination);
+}
+
 /** Promise 风格 fs 兼容层，形状与原生 fs 模块一致。 */
 const fs = {
     readdir(path, options) {
