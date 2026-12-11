@@ -115,10 +115,6 @@
                 <image class="file-open-icon" src="/assets/icons/image.png" />
                 <text class="file-open-label">图片查看器</text>
               </div>
-              <div v-if="!selectedEntry.isDirectory && videoExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('video')">
-                <image class="file-open-icon" src="/assets/icons/video.png" />
-                <text class="file-open-label">视频播放器</text>
-              </div>
               <div v-if="!selectedEntry.isDirectory && videoExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('standalone-video')">
                 <image class="file-open-icon" src="/assets/icons/apps.png" />
                 <text class="file-open-label">独立播放器（测试）</text>
@@ -459,7 +455,7 @@
           <text class="about-word-file">Apps</text>
         </div>
         <text class="about-version">版本 {{ appVersion }}</text>
-        <text class="about-update-status" @click="updateStatus === 'available' || updateStatus === 'current' ? $falcon.navTo('app-update') : checkAppUpdate()">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现新版本，点击查看详情' : (updateStatus === 'current' ? '已是最新版本，查看更新信息' : (updateStatus === 'error' ? '检测更新失败，点击重试' : '点击检查更新'))) }}</text>
+        <text class="about-update-status" @click="$falcon.navTo('app-update')">{{ updateStatus === 'checking' ? '正在检测更新…' : (updateStatus === 'available' ? '发现新版本，点击查看详情' : (updateStatus === 'current' ? '已是最新版本，查看更新信息' : (updateStatus === 'error' ? '检测更新失败，点击重试' : '点击检查更新'))) }}</text>
       </div>
       <div class="about-right-panel">
         <scroller class="about-info-scroll" scroll-y="true" show-scrollbar="false">
