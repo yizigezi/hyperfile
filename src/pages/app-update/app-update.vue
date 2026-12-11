@@ -39,11 +39,18 @@ export default {
     return {
       build: { version: BuildInfo.version || '0.1.0', commit: BuildInfo.commit || 'local' },
       channel: 'stable', status: 'idle', manifest: null, message: '',
-      checking: false, installing: false, proxyPrefix: ''
+      checking: false, installing: false, proxyPrefix: '',
+      checkAgain: false, activeChannel: '', checkedChannel: ''
     }
   },
   created() { this.loadSettings().then(() => this.checkUpdate()) },
-  onShow() { this.loadSettings().then(() => this.checkUpdate()) },
+  onShow() {
+    this.loadSettings().then(() => {
+      if (this.channel !== this.activeChannel || (!this.checking && this.checkedChannel !== this.channel)) {
+        this.checkUpdate()
+      }
+    })
+  },
   methods: {
     shellQuote(value) { return "'" + String(value).replace(/'/g, "'\\''") + "'" },
     async getNative() { const m = await import('hyperfile_local_ops'); return m.default || m },
@@ -86,26 +93,41 @@ export default {
       await this.runScript(script, timeout * 1000 + 30000)
     },
     async checkUpdate() {
-      if (this.checking) return
+      if (this.checking) {
+        if (this.channel !== this.activeChannel) this.checkAgain = true
+        return
+      }
       this.checking = true
-      this.status = 'checking'
       try {
-        await this.loadSettings()
-        await fs.mkdir(DIR)
-        const tag = this.channel === 'dev' ? 'DEV-CHANNEL' : 'STABLE-CHANNEL'
-        const url = 'https://github.com/yizigezi/hyperfile/releases/download/' + tag + '/release-manifest.json'
-        const path = DIR + '/release-manifest.json'
-        await this.download(url, path, 60)
-        const value = JSON.parse(String(await fs.readFile(path) || '{}'))
-        if (String(value.appid || '') !== APP_ID || !value.commit || value.channel !== this.channel) throw new Error('更新清单身份、通道或提交号无效')
-        this.manifest = value
-        const local = String(this.build.commit || '').toLowerCase()
-        const remote = String(value.commit || '').toLowerCase()
-        this.status = local && (remote === local || remote.indexOf(local) === 0) ? 'current' : 'available'
-        this.message = this.status === 'available' ? '已找到 ' + tag + ' 更新，可以下载并安装。' : '当前已是最新版本。'
-      } catch (e) {
-        this.status = 'error'
-        this.message = '检查更新失败：' + (e && e.message ? e.message : e)
+        do {
+          this.checkAgain = false
+          await this.loadSettings()
+          const channel = this.channel
+          this.activeChannel = channel
+          this.status = 'checking'
+          try {
+            await fs.mkdir(DIR)
+            const tag = channel === 'dev' ? 'DEV-CHANNEL' : 'STABLE-CHANNEL'
+            const url = 'https://github.com/yizigezi/hyperfile/releases/download/' + tag + '/release-manifest.json'
+            // 与主页面的后台检测文件隔离，避免两次 curl 同时覆盖同一份清单。
+            const path = DIR + '/release-manifest-page.json'
+            await this.download(url, path, 60)
+            const value = JSON.parse(String(await fs.readFile(path) || '{}'))
+            if (String(value.appid || '') !== APP_ID || !value.commit || value.channel !== channel) throw new Error('更新清单身份、通道或提交号无效')
+            if (this.checkAgain || this.channel !== channel) continue
+            this.manifest = value
+            const local = String(this.build.commit || '').toLowerCase()
+            const remote = String(value.commit || '').toLowerCase()
+            this.status = local && (remote === local || remote.indexOf(local) === 0) ? 'current' : 'available'
+            this.message = this.status === 'available' ? '已找到 ' + tag + ' 更新，可以下载并安装。' : '当前已是最新版本。'
+            this.checkedChannel = channel
+          } catch (e) {
+            if (this.checkAgain || this.channel !== channel) continue
+            this.status = 'error'
+            this.message = '检查更新失败：' + (e && e.message ? e.message : e)
+            this.checkedChannel = channel
+          }
+        } while (this.checkAgain || this.channel !== this.activeChannel)
       } finally { this.checking = false }
     },
     async installUpdate() {
