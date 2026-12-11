@@ -1783,7 +1783,7 @@ export default {
           this.moveError = '目标文件夹已有同名项目，请选择其他位置'
           return
         }
-        await execShell('mv ' + this.shellQuote(source) + ' ' + this.shellQuote(destination))
+        await renamePath(source, destination)
         if (this.clipboardPath === source) {
           this.clipboardPath = ''
           this.clipboardName = ''
