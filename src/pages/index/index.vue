@@ -1643,7 +1643,7 @@ export default {
         await this.runComponentScript('#!/bin/sh\nset -eu\ncd ' + this.shellQuote(dir) + '\nsha256sum -c SHA256SUMS\n', 90000)
         await updateNotification(noticeId, { message: 'SHA256 校验通过，正在核对设备信息…', progress: 86 })
         const details = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
-        if (details.id !== 'hyperfile.video-player' || String(details.appId) !== '8026111800000010' || details.channel !== this.updateChannel) throw new Error('组件身份或更新通道不匹配，已拒绝安装')
+        if (details.id !== 'hyperfile.video-player' || String(details.appId) !== '8026111800000010' || details.channel !== this.updateChannel || (release.commit && String(details.build && details.build.commit || '').toLowerCase() !== String(release.commit).toLowerCase())) throw new Error('组件身份、提交号或更新通道不匹配，已拒绝安装')
         if (!Array.isArray(details.platform) || details.platform.indexOf('youdao-x5') < 0 || !Array.isArray(details.architecture) || details.architecture.indexOf('armv7hf') < 0) throw new Error('组件不适用于当前设备')
         await updateNotification(noticeId, { message: '校验通过，正在调用系统安装器…', progress: 90 })
         this.componentStatus = '校验通过，正在调用系统安装器…'
