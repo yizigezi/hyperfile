@@ -24,6 +24,9 @@
           </div>
           <div class="component-actions">
             <text v-if="installed" class="component-installed">已安装</text>
+            <div v-if="installed" class="component-uninstall" @click="uninstallInstalled">
+              <text class="component-uninstall-label">卸载</text>
+            </div>
             <div class="component-install" :class="installingId === release.id ? 'component-install-disabled' : ''" @click="installRelease(release)">
               <text class="component-install-label">{{ installingId === release.id ? '处理中…' : (installed ? '更新组件' : '下载并安装') }}</text>
             </div>
@@ -206,6 +209,25 @@ export default {
       if (!prefix) return url
       return prefix.replace(/\/+$/, '') + '/' + String(url)
     },
+    async uninstallInstalled() {
+      if (!this.installed || this.installingId) return
+      this.installingId = 'uninstall'
+      try {
+        const native = await this.getNative()
+        const task = await native.uninstallApp(APP_ID)
+        await this.waitTask(native, task.taskId, 180000)
+        this.installed = false
+        try {
+          await fs.rm(DATA_DIR + '/installed.json')
+        } catch (e) {}
+        this.showStatus('视频播放器已卸载')
+        await this.refresh()
+      } catch (e) {
+        this.error = '卸载失败：' + (e && e.message ? e.message : e)
+      } finally {
+        this.installingId = null
+      }
+    },
     async installRelease(release) {
       let noticeId = null
       if (!release || this.installingId) return
@@ -330,7 +352,9 @@ export default {
 .component-version { margin-top:4px; color:@primary; font-size:12px; }
 .component-description { margin-top:4px; color:@on-surface-variant; font-size:12px; }
 .component-date { margin-top:5px; color:@outline; font-size:10px; }
-.component-actions { flex-direction:row; align-items:center; margin-left:12px; }\n.component-launch { width:58px; height:38px; margin-right:8px; border-radius:19px; background-color:@secondary-container; align-items:center; justify-content:center; }\n.component-launch-label { color:@on-secondary-container; font-size:12px; }\n.component-install { width:104px; height:38px; margin-left:12px; border-radius:19px; background-color:@primary; align-items:center; justify-content:center; }
+.component-actions { flex-direction:row; align-items:center; margin-left:12px; }\n.component-launch { width:58px; height:38px; margin-right:8px; border-radius:19px; background-color:@secondary-container; align-items:center; justify-content:center; }\n.component-launch-label { color:@on-secondary-container; font-size:12px; }\n.component-uninstall { min-width:56px; height:32px; padding:0 10px; align-items:center; justify-content:center; border-radius:8px; background-color:@error-container; }
+.component-uninstall-label { color:@on-error-container; font-size:11px; font-weight:bold; }
+.component-install { width:104px; height:38px; margin-left:12px; border-radius:19px; background-color:@primary; align-items:center; justify-content:center; }
 .component-install-disabled { opacity:0.5; }
 .component-install-label { color:@on-primary; font-size:12px; font-weight:bold; }
 .component-empty { padding:24px; color:@on-surface-variant; font-size:13px; }
