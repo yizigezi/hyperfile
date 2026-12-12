@@ -1281,9 +1281,12 @@ export default {
                 manifestUrl: manifestAsset.browser_download_url,
                 checksumUrl: checksumAsset.browser_download_url,
                 publishedAt: release.published_at || '',
+                sourceCommit: '', sourceRef: String(release.tag_name || ''),
                 installed: false
               })
             }
+            const newestEntry = entries.find(item => item.repository === owner + '/' + repo && item.sourceType === 'release')
+            if (newestEntry) newestEntry.sourceCommit = await getSourceCommit(owner, repo, newestEntry.sourceRef)
           }
         }
         entries.sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
