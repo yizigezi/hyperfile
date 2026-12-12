@@ -389,6 +389,7 @@
             <div v-if="componentDetailTab === 'install'" class="file-open-list">
               <div class="file-open-row" @click="installSelectedComponent"><image class="file-open-icon" src="/assets/icons/package.png" /><text class="file-open-label">{{ componentInstalling ? '正在安装…' : (componentInstalled ? '重新安装 / 更新' : '下载并安装') }}</text></div>
               <text class="file-detail-hint">版本：{{ componentSelected.tag_name }}</text>
+              <text class="file-detail-hint">{{ componentUpdateState === 'available' ? '发现新提交，可更新' : (componentUpdateState === 'current' ? '当前提交已是最新' : (componentUpdateState === 'unknown' && componentInstalled ? '当前安装版本缺少提交记录' : '')) }}</text>
               <text class="file-detail-hint">安装前会校验组件 ID、设备架构和 SHA256。</text>
               <text v-if="componentStatus" class="file-detail-hint">{{ componentStatus }}</text>
             </div>
@@ -430,6 +431,7 @@
               <text class="file-detail-hint">版本：{{ appStoreSelected.version }}</text>
               <text class="file-detail-hint">{{ appStoreSelected.description || '暂无应用简介' }}</text>
               <text class="file-detail-hint">来源：{{ appStoreSelected.repository }}</text>
+              <text class="file-detail-hint">{{ appStoreSelected.updateState === 'available' ? '发现新提交，可更新' : (appStoreSelected.updateState === 'current' ? '当前提交已是最新' : (appStoreSelected.updateState === 'unknown' && appStoreSelected.installed ? '当前安装版本缺少提交记录' : '')) }}</text>
               <text v-if="appStoreStatus" class="file-detail-hint">{{ appStoreStatus }}</text>
             </div>
             <div v-else class="file-properties">
@@ -843,6 +845,8 @@ export default {
       componentProxyPrefix: '',
       componentInstalling: false,
       componentInstalled: false,
+      componentInstalledCommit: '',
+      componentUpdateState: 'unknown',
       componentDetailTab: 'install',
       appStoreEntries: [],
       appStoreSelected: null,
@@ -854,6 +858,7 @@ export default {
       appStoreInstalling: false,
       appStoreProxyPrefix: '',
       appStoreRepositories: [],
+      appStoreInstalledSources: {},
       updateStatus: 'idle',
       appUpdateManifest: null,
       appUpdateStatus: '',
@@ -1230,6 +1235,21 @@ export default {
         if (!Array.isArray(registry.repositories)) throw new Error('应用源索引格式无效')
         this.appStoreRepositories = registry.repositories.slice()
         const entries = []
+        const installedSourcesPath = dir + '/installed-sources.json'
+        try { this.appStoreInstalledSources = JSON.parse(String(await fs.readFile(installedSourcesPath) || '{}')) || {} }
+        catch (e) { this.appStoreInstalledSources = {} }
+        const commitCache = {}
+        const getSourceCommit = async (ownerName, repoName, refName) => {
+          const cacheKey = ownerName + '/' + repoName + ':' + refName
+          if (commitCache[cacheKey]) return commitCache[cacheKey]
+          const safeKey = (ownerName + '-' + repoName + '-' + refName).replace(/[^a-zA-Z0-9._-]/g, '_')
+          const commitPath = dir + '/commit-' + safeKey + '.json'
+          await this.appStoreFetchFile('https://api.github.com/repos/' + ownerName + '/' + repoName + '/commits/' + encodeURIComponent(refName), commitPath, 60)
+          const commitData = JSON.parse(String(await fs.readFile(commitPath) || '{}'))
+          if (!/^[a-f0-9]{40}$/i.test(String(commitData.sha || ''))) throw new Error('无法读取 ' + ownerName + '/' + repoName + ' 的提交号')
+          commitCache[cacheKey] = String(commitData.sha).toLowerCase()
+          return commitCache[cacheKey]
+        }
         for (let i = 0; i < registry.repositories.length; i++) {
           const repoUrl = String(registry.repositories[i] || '')
           const match = repoUrl.match(/^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/?$/)
@@ -1241,6 +1261,7 @@ export default {
             await this.appStoreFetchFile('https://raw.githubusercontent.com/' + owner + '/' + repo + '/main/index.json', indexPath, 90)
             const index = JSON.parse(String(await fs.readFile(indexPath) || '{}'))
             if (!Array.isArray(index.apps)) throw new Error('普通应用索引 apps 字段无效')
+            const indexCommit = await getSourceCommit(owner, repo, 'main')
             for (let j = 0; j < index.apps.length; j++) {
               const item = index.apps[j]
               if (!item || !/^[a-z0-9][a-z0-9._-]*$/.test(String(item.id || '')) ||
@@ -1255,6 +1276,7 @@ export default {
                 sourceType: 'index', repository: owner + '/' + repo,
                 packagePath: item.package, sha256: String(item.sha256).toLowerCase(), size: Number(item.size),
                 packageUrl: 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/main/' + item.package,
+                sourceCommit: indexCommit, sourceRef: 'main',
                 installed: false
               })
             }
@@ -1295,6 +1317,9 @@ export default {
         const installed = Array.isArray(listed) ? listed : (listed && Array.isArray(listed.apps) ? listed.apps : [])
         for (let i = 0; i < entries.length; i++) {
           entries[i].installed = installed.some(app => String(app.appid || app.appId || '') === String(entries[i].appid || ''))
+          const sourceRecord = this.appStoreInstalledSources[String(entries[i].appid || '')]
+          entries[i].installedCommit = sourceRecord && sourceRecord.repository === entries[i].repository ? String(sourceRecord.commit || '') : ''
+          entries[i].updateState = !entries[i].installed ? 'not-installed' : (!entries[i].installedCommit || !entries[i].sourceCommit ? 'unknown' : (entries[i].installedCommit === entries[i].sourceCommit ? 'current' : 'available'))
         }
         this.appStoreEntries = entries
         const previous = this.appStoreSelected && this.appStoreSelected.key
@@ -1376,6 +1401,13 @@ export default {
           if (!result.running) {
             if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
             this.appStoreStatus = '安装完成'
+            if (app.sourceCommit) {
+              const sourcePath = dir + '/installed-sources.json'
+              const sourceRecords = JSON.parse(String(await fs.readFile(sourcePath) || '{}')) || {}
+              sourceRecords[String(app.appid)] = { repository: app.repository, commit: app.sourceCommit, ref: app.sourceRef || '', installedAt: new Date().toISOString() }
+              await fs.writeFile(sourcePath, JSON.stringify(sourceRecords))
+              this.appStoreInstalledSources = sourceRecords
+            }
             await completeNotification(noticeId, '应用安装完成')
             this.showToast(app.name + ' 安装完成')
             await this.refreshApps()
@@ -1417,9 +1449,15 @@ export default {
         await this.runComponentScript(script, 120000)
         const registry = JSON.parse(String(await fs.readFile(registryPath) || '{}'))
         const component = Array.isArray(registry.components) ? registry.components.find(item => item.id === 'hyperfile.video-player') : null
+        const latestComponentCommit = component && String(this.updateChannel === 'dev' ? component.latestDevCommit || '' : component.latestStableCommit || '').toLowerCase()
+        const installedComponentPath = dir + '/installed.json'
+        let installedComponent = {}
+        try { installedComponent = JSON.parse(String(await fs.readFile(installedComponentPath) || '{}')) || {} } catch (e) { installedComponent = {} }
+        this.componentInstalledCommit = String(installedComponent.commit || '').toLowerCase()
+        this.componentUpdateState = !this.componentInstalled ? 'not-installed' : (!this.componentInstalledCommit || !latestComponentCommit ? 'unknown' : (this.componentInstalledCommit === latestComponentCommit ? 'current' : 'available'))
         const tag = component && (this.updateChannel === 'dev' ? component.latestDevTag : component.latestStableTag)
         this.componentReleases = tag ? [{
-          id: tag, tag_name: tag, name: (this.updateChannel === 'dev' ? '开发版 · ' : '稳定版 · ') + tag, published_at: component.updatedAt || '',
+          id: tag, tag_name: tag, commit: latestComponentCommit, name: (this.updateChannel === 'dev' ? '开发版 · ' : '稳定版 · ') + tag, published_at: component.updatedAt || '',
           assets: ['HyperVideoPlayer.amr', 'release-manifest.json', 'SHA256SUMS'].map(name => ({
             name,
             browser_download_url: 'https://github.com/yizigezi/hyperfile/releases/download/' + encodeURIComponent(tag) + '/' + name
@@ -1607,6 +1645,14 @@ export default {
           if (!result.running) {
             if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统安装器执行失败'))
             this.componentInstalled = true
+            if (release.commit) {
+              const installedRecord = { id: 'hyperfile.video-player', channel: this.updateChannel, commit: String(release.commit).toLowerCase(), tag: release.tag_name, installedAt: new Date().toISOString() }
+              await fs.writeFile('/userdisk/HyperFile_Data/components/installed.json', JSON.stringify(installedRecord))
+              this.componentInstalledCommit = installedRecord.commit
+              this.componentUpdateState = 'current'
+            } else {
+              this.componentUpdateState = 'unknown'
+            }
             this.componentStatus = '组件安装完成'
             await completeNotification(noticeId, '视频播放器组件安装完成')
             this.showToast('视频播放器组件安装完成')
