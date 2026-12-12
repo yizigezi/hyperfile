@@ -18,6 +18,7 @@
           <div class="component-card-copy">
             <text class="component-name">Video Player</text>
             <text class="component-version">{{ release.tag_name }}</text>
+            <text class="component-date">{{ release.updateState === 'available' ? '发现新提交，可更新' : (release.updateState === 'current' ? '当前提交已是最新' : (release.updateState === 'unknown' && installed ? '当前安装版本缺少提交记录' : '')) }}</text>
             <text class="component-description">{{ release.name || 'X5 ARMv7HF 独立视频播放器' }}</text>
             <text class="component-date">{{ formatDate(release.published_at) }}</text>
           </div>
@@ -172,10 +173,15 @@ export default {
         const component = Array.isArray(registry.components)
           ? registry.components.find(item => item.id === COMPONENT_ID)
           : null
+        const latestCommit = component && String(this.updateChannel === 'dev' ? component.latestDevCommit || '' : component.latestStableCommit || '').toLowerCase()
+        let installedRecord = {}
+        try { installedRecord = JSON.parse(String(await fs.readFile(DATA_DIR + '/installed.json') || '{}')) || {} } catch (e) { installedRecord = {} }
         const tag = component && (this.updateChannel === 'dev' ? component.latestDevTag : component.latestStableTag)
         this.releases = tag ? [{
           id: tag,
           tag_name: tag,
+          commit: latestCommit,
+          updateState: !installed ? 'not-installed' : (!installedRecord.commit || !latestCommit ? 'unknown' : (String(installedRecord.commit).toLowerCase() === latestCommit ? 'current' : 'available')),
           name: (this.updateChannel === 'dev' ? '开发版 · ' : '稳定版 · ') + tag,
           prerelease: this.updateChannel === 'dev',
           published_at: component.updatedAt || '',
@@ -187,6 +193,7 @@ export default {
         const native = await this.getNative()
         const apps = await native.listApps()
         this.installed = Array.isArray(apps) && apps.some(app => String(app.appid || app.appId || '') === APP_ID)
+        if (this.releases.length) this.releases[0].updateState = !this.installed ? 'not-installed' : (!installedRecord.commit || !latestCommit ? 'unknown' : (String(installedRecord.commit).toLowerCase() === latestCommit ? 'current' : 'available'))
         if (!this.releases.length) this.status = '当前通道没有可用的视频播放器组件'
       } catch (e) {
         this.error = '读取组件列表失败：' + (e && e.message ? e.message : e)
@@ -250,6 +257,7 @@ export default {
         const task = await native.installAmr(amrPath)
         await this.waitTask(native, task.taskId, 300000)
         this.installed = true
+        if (release.commit) await fs.writeFile(DATA_DIR + '/installed.json', JSON.stringify({ id: COMPONENT_ID, channel: this.updateChannel, commit: String(release.commit).toLowerCase(), tag: release.tag_name, installedAt: new Date().toISOString() }))
         await completeNotification(noticeId, '视频播放器组件安装完成')
         this.showStatus('组件安装完成')
       } catch (e) {
