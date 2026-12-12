@@ -111,6 +111,10 @@
                 <image class="file-open-icon" src="/assets/icons/menu_book.png" />
                 <text class="file-open-label">文本阅读器</text>
               </div>
+              <div v-if="!selectedEntry.isDirectory && textExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('standalone-reader')">
+                <image class="file-open-icon" src="/assets/icons/apps.png" />
+                <text class="file-open-label">独立阅读器（测试）</text>
+              </div>
               <div v-if="!selectedEntry.isDirectory && imageExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('image')">
                 <image class="file-open-icon" src="/assets/icons/image.png" />
                 <text class="file-open-label">图片查看器</text>
@@ -1942,6 +1946,11 @@ export default {
       this.showFileActions = false
       if (type === 'read') {
         this.openReader(entry)
+      } else if (type === 'standalone-reader') {
+        $falcon.navTo('falcon://8026111800000011/reader', {
+          path: entry.path,
+          name: entry.name
+        })
       } else if (type === 'text-preview') {
         $falcon.navTo('file-text', {
           path: entry.path,
