@@ -244,7 +244,7 @@ export default {
 
         const manifestRaw = await fs.readFile(manifestPath)
         const manifest = JSON.parse(String(manifestRaw || '{}'))
-        if (manifest.id !== COMPONENT_ID || String(manifest.appId) !== APP_ID || manifest.channel !== this.updateChannel) {
+        if (manifest.id !== COMPONENT_ID || String(manifest.appId) !== APP_ID || manifest.channel !== this.updateChannel || (release.commit && String(manifest.build && manifest.build.commit || '').toLowerCase() !== String(release.commit).toLowerCase())) {
           throw new Error('组件身份不匹配，已拒绝安装')
         }
         if (!Array.isArray(manifest.platform) || manifest.platform.indexOf('youdao-x5') < 0 ||
