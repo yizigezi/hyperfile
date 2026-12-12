@@ -128,8 +128,7 @@ static int write_status(const char *path, int code)
     if (n < 0 || (size_t)n >= sizeof(tmp)) { errno = ENAMETOOLONG; return -1; }
     fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd < 0) return -1;
-    n = snprintf(value, sizeof(value), "%d
-", code);
+    n = snprintf(value, sizeof(value), "%d\n", code);
     if (write(fd, value, (size_t)n) != n || fsync(fd) != 0) {
         saved = errno ? errno : EIO; close(fd); unlink(tmp); errno = saved; return -1;
     }
@@ -159,51 +158,42 @@ static void task_worker(const char *path, int operation, const char *log_path,
     }
     if (operation == TASK_SELF_UPDATE) {
         if (hf_amr_start_update_from_path(path) != 0) {
-            dprintf(STDERR_FILENO, "HyperFile 自更新启动失败：%s
-", strerror(errno));
+            dprintf(STDERR_FILENO, "HyperFile 自更新启动失败：%s\n", strerror(errno));
             goto done;
         }
-        dprintf(STDOUT_FILENO, "HyperFile 自更新流程已启动
-");
+        dprintf(STDOUT_FILENO, "HyperFile 自更新流程已启动\n");
         code = 0;
         goto done;
     } else if (operation == TASK_RUN_SCRIPT) {
         if (lstat(path, &st) != 0) {
-            dprintf(STDERR_FILENO, "lstat failed: %s
-", strerror(errno));
+            dprintf(STDERR_FILENO, "lstat failed: %s\n", strerror(errno));
             goto done;
         }
         if (!S_ISREG(st.st_mode)) {
-            dprintf(STDERR_FILENO, "拒绝执行：目标不是普通文件
-");
+            dprintf(STDERR_FILENO, "拒绝执行：目标不是普通文件\n");
             goto done;
         }
         if (!(st.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH))) {
             if (chmod(path, st.st_mode | S_IXUSR | S_IXGRP | S_IXOTH) != 0) {
-                dprintf(STDERR_FILENO, "chmod +x failed: %s
-", strerror(errno));
+                dprintf(STDERR_FILENO, "chmod +x failed: %s\n", strerror(errno));
                 goto done;
             }
-            dprintf(STDOUT_FILENO, "[HyperFile] 已添加执行权限
-");
+            dprintf(STDOUT_FILENO, "[HyperFile] 已添加执行权限\n");
         }
     } else if (operation == TASK_INSTALL_AMR) {
         if (lstat(path, &st) != 0) {
-            dprintf(STDERR_FILENO, "lstat failed: %s
-", strerror(errno));
+            dprintf(STDERR_FILENO, "lstat failed: %s\n", strerror(errno));
             goto done;
         }
         if (!S_ISREG(st.st_mode) || (st.st_mode & S_IFMT) == S_IFLNK) {
-            dprintf(STDERR_FILENO, "拒绝安装：目标不是普通文件
-");
+            dprintf(STDERR_FILENO, "拒绝安装：目标不是普通文件\n");
             goto done;
         }
     }
 
     child = fork();
     if (child < 0) {
-        dprintf(STDERR_FILENO, "fork failed: %s
-", strerror(errno));
+        dprintf(STDERR_FILENO, "fork failed: %s\n", strerror(errno));
         goto done;
     }
     if (child == 0) {
@@ -223,14 +213,12 @@ static void task_worker(const char *path, int operation, const char *log_path,
                 execl("/bin/sh", "sh", path, (char *)NULL);
             }
         }
-        dprintf(STDERR_FILENO, "exec failed: %s\
-", strerror(errno));
+        dprintf(STDERR_FILENO, "exec failed: %s\n", strerror(errno));
         _exit(127);
     }
     while (waitpid(child, &status, 0) < 0) {
         if (errno == EINTR) continue;
-        dprintf(STDERR_FILENO, "waitpid failed: %s
-", strerror(errno));
+        dprintf(STDERR_FILENO, "waitpid failed: %s\n", strerror(errno));
         goto done;
     }
     if (WIFEXITED(status)) code = WEXITSTATUS(status);
