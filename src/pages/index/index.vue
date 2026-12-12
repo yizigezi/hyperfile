@@ -391,6 +391,7 @@
           <scroller class="file-detail-scroll" scroll-y="true" show-scrollbar="false">
             <div v-if="componentDetailTab === 'install'" class="file-open-list">
               <div class="file-open-row" @click="installSelectedComponent"><image class="file-open-icon" src="/assets/icons/package.png" /><text class="file-open-label">{{ componentInstalling ? '正在安装…' : (componentInstalled ? '重新安装 / 更新' : '下载并安装') }}</text></div>
+              <div v-if="componentInstalled" class="file-open-row" @click="uninstallSelectedComponent"><image class="file-open-icon" src="/assets/icons/remove.png" /><text class="file-open-label">卸载组件</text></div>
               <text class="file-detail-hint">版本：{{ componentSelected.tag_name }}</text>
               <text class="file-detail-hint">{{ componentUpdateState === 'available' ? '发现新提交，可更新' : (componentUpdateState === 'current' ? '当前提交已是最新' : (componentUpdateState === 'unknown' && componentInstalled ? '当前安装版本缺少提交记录' : '')) }}</text>
               <text class="file-detail-hint">安装前会校验组件 ID、设备架构和 SHA256。</text>
@@ -1676,6 +1677,30 @@ export default {
         this.componentError = '安装失败：' + (e && e.message ? e.message : e)
         if (noticeId) await completeNotification(noticeId, this.componentError, true)
         this.componentStatus = ''
+      } finally { this.componentInstalling = false }
+    },
+    async uninstallSelectedComponent() {
+      if (!this.componentInstalled || this.componentInstalling) return
+      this.componentInstalling = true
+      try {
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const task = await native.uninstallApp('8026111800000010')
+        const deadline = Date.now() + 180000
+        while (Date.now() < deadline) {
+          const result = await native.taskStatus(task.taskId)
+          if (!result.running) {
+            if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统卸载器执行失败'))
+            this.componentInstalled = false
+            try { await fs.rm('/userdisk/HyperFile_Data/components/installed.json') } catch (e) {}
+            this.componentStatus = '视频播放器组件已卸载'
+            await this.refreshComponents()
+            return
+          }
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        throw new Error('卸载任务超时')
+      } catch (e) {
+        this.componentError = '卸载失败：' + (e && e.message ? e.message : e)
       } finally { this.componentInstalling = false }
     },
     async StartManagedApp(app) {
