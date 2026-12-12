@@ -80,7 +80,7 @@ jobs:
           retention-days: 14
 
       - name: Publish rolling channel release
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/component-ecosystem')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/component-ecosystem' || github.ref == 'refs/heads/feature/hyperapps-runtime')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
