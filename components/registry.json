@@ -42,11 +42,11 @@
         "stable",
         "dev"
       ],
-      "updatedAt": "2026-12-12T00:00:00.000Z",
+      "updatedAt": "2026-12-12T05:00:25.249Z",
       "latestStableTag": null,
       "latestStableCommit": null,
-      "latestDevTag": null,
-      "latestDevCommit": null
+      "latestDevTag": "READER-DEV",
+      "latestDevCommit": "b6badc768c71f834b6aa21ddb8b1e4f0d029c24b"
     }
   ]
 }
