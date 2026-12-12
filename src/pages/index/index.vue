@@ -1467,6 +1467,7 @@ export default {
         const result = await native.listApps()
         const apps = Array.isArray(result) ? result : (result && Array.isArray(result.apps) ? result.apps : [])
         this.componentInstalled = apps.some(app => String(app.appid || app.appId || '') === '8026111800000010')
+        this.componentUpdateState = !this.componentInstalled ? 'not-installed' : (!this.componentInstalledCommit || !latestComponentCommit ? 'unknown' : (this.componentInstalledCommit === latestComponentCommit ? 'current' : 'available'))
         this.componentSelected = this.componentReleases.length ? this.componentReleases[0] : null
         if (!this.componentReleases.length) this.componentStatus = '当前通道没有可用的视频播放器组件'
       } catch (e) {
