@@ -1342,6 +1342,15 @@ export default {
       this.appStoreStatus = '正在准备下载…'
       const dir = '/userdisk/HyperFile_Data/apps'
       try {
+        if (!app.sourceCommit && app.sourceType === 'release') {
+          const repoParts = String(app.repository || '').split('/')
+          if (repoParts.length !== 2 || !app.sourceRef) throw new Error('应用来源提交信息缺失')
+          const commitPath = dir + '/install-commit-' + String(app.id || 'app').replace(/[^a-zA-Z0-9._-]/g, '_') + '.json'
+          await this.appStoreFetchFile('https://api.github.com/repos/' + repoParts[0] + '/' + repoParts[1] + '/commits/' + encodeURIComponent(app.sourceRef), commitPath, 60)
+          const commitData = JSON.parse(String(await fs.readFile(commitPath) || '{}'))
+          if (!/^[a-f0-9]{40}$/i.test(String(commitData.sha || ''))) throw new Error('无法解析应用 Release 对应的提交号')
+          app.sourceCommit = String(commitData.sha).toLowerCase()
+        }
         noticeId = await addNotification({ title: '安装应用：' + (app.name || app.id), message: '正在准备下载…', progress: 3 })
         const native = await import('hyperfile_local_ops').then(m => m.default || m)
         const safeName = String(app.id || 'app').replace(/[^a-zA-Z0-9._-]/g, '_')
