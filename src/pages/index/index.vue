@@ -1625,7 +1625,7 @@ export default {
       this.componentError = ''
       this.componentStatus = '正在下载组件及校验文件…'
       try {
-        noticeId = await addNotification({ title: '安装视频播放器组件', message: '正在下载组件文件…', progress: 5 })
+        noticeId = await addNotification({ title: '安装' + 'Video Player' + '组件', message: '正在下载组件文件…', progress: 5 })
         const dir = '/userdisk/HyperFile_Data/components'
         const amrPath = dir + '/HyperVideoPlayer.amr'
         const manifestPath = dir + '/release-manifest.json'
@@ -1668,7 +1668,7 @@ export default {
               this.componentUpdateState = 'unknown'
             }
             this.componentStatus = '组件安装完成'
-            await completeNotification(noticeId, '视频播放器组件安装完成')
+            await completeNotification(noticeId, 'Video Player组件安装完成')
             this.showToast('视频播放器组件安装完成')
             return
           }
@@ -1694,7 +1694,7 @@ export default {
             if (Number(result.exitCode) !== 0) throw new Error(String(result.output || '系统卸载器执行失败'))
             this.componentInstalled = false
             try { await fs.rm('/userdisk/HyperFile_Data/components/installed.json') } catch (e) {}
-            this.componentStatus = '视频播放器组件已卸载'
+            this.componentStatus = 'Video Player已卸载'
             await this.refreshComponents()
             return
           }
