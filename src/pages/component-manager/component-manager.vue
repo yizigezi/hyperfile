@@ -50,6 +50,7 @@ import { beginTextEdit } from '../../utils/FalconTextInput.js'
 import { addNotification, updateNotification, completeNotification } from '../../utils/Notifications.js'
 
 const APP_ID = '8026111800000010'
+const COMPONENT_NAME = '视频播放器'
 const COMPONENT_ID = 'hyperfile.video-player'
 const DATA_DIR = '/userdisk/HyperFile_Data/components'
 const SETTINGS_FILE = DATA_DIR + '/settings.json'
@@ -197,7 +198,7 @@ export default {
         const apps = await native.listApps()
         this.installed = Array.isArray(apps) && apps.some(app => String(app.appid || app.appId || '') === APP_ID)
         if (this.releases.length) this.releases[0].updateState = !this.installed ? 'not-installed' : (!installedRecord.commit || !latestCommit ? 'unknown' : (String(installedRecord.commit).toLowerCase() === latestCommit ? 'current' : 'available'))
-        if (!this.releases.length) this.status = '当前通道没有可用的视频播放器组件'
+        if (!this.releases.length) this.status = '当前通道没有可用的' + COMPONENT_NAME + '组件'
       } catch (e) {
         this.error = '读取组件列表失败：' + (e && e.message ? e.message : e)
       } finally {
@@ -220,7 +221,7 @@ export default {
         try {
           await fs.rm(DATA_DIR + '/installed.json')
         } catch (e) {}
-        this.showStatus('视频播放器已卸载')
+        this.showStatus(COMPONENT_NAME + '已卸载')
         await this.refresh()
       } catch (e) {
         this.error = '卸载失败：' + (e && e.message ? e.message : e)
@@ -244,7 +245,7 @@ export default {
       this.error = ''
       this.status = '正在下载组件及校验文件…'
       try {
-        noticeId = await addNotification({ title: '安装视频播放器组件', message: '正在准备下载…', progress: 5 })
+        noticeId = await addNotification({ title: '安装' + COMPONENT_NAME + '组件', message: '正在准备下载…', progress: 5 })
         const amrPath = DATA_DIR + '/HyperVideoPlayer.amr'
         const manifestPath = DATA_DIR + '/release-manifest.json'
         const sumsPath = DATA_DIR + '/SHA256SUMS'
@@ -280,7 +281,7 @@ export default {
         await this.waitTask(native, task.taskId, 300000)
         this.installed = true
         if (release.commit) await fs.writeFile(DATA_DIR + '/installed.json', JSON.stringify({ id: COMPONENT_ID, channel: this.updateChannel, commit: String(release.commit).toLowerCase(), tag: release.tag_name, installedAt: new Date().toISOString() }))
-        await completeNotification(noticeId, '视频播放器组件安装完成')
+        await completeNotification(noticeId, COMPONENT_NAME + '组件安装完成')
         this.showStatus('组件安装完成')
       } catch (e) {
         this.error = '安装失败：' + (e && e.message ? e.message : e)
