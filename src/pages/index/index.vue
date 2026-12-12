@@ -353,11 +353,10 @@
                 <div class="file-operation-button" @click="openManagedAppDirectory(selectedManagedApp)">
                   <text class="file-operation-label">打开应用目录</text>
                 </div>
-                <div v-if="selectedManagedApp.uninstallAllowed" class="file-operation-button file-operation-button-danger" @click="ConfirmUninstallApp(selectedManagedApp)">
+                <div class="file-operation-button file-operation-button-danger" @click="ConfirmUninstallApp(selectedManagedApp)">
                   <text class="file-operation-danger-label">卸载应用</text>
                 </div>
               </div>
-              <text v-if="!selectedManagedApp.uninstallAllowed" class="file-detail-hint">此应用未声明允许卸载。</text>
             </div>
           </scroller>
         </div>
@@ -1686,14 +1685,14 @@ export default {
       }
     },
     ConfirmUninstallApp(app) {
-      if (!app || !app.appid || !app.uninstallAllowed) return
+      if (!app || !app.appid) return
       this.selectedApp = app
       this.showAppUninstallConfirm = true
     },
     async UninstallManagedApp() {
       const app = this.selectedApp
       this.showAppUninstallConfirm = false
-      if (!app || !app.appid || !app.uninstallAllowed) return
+      if (!app || !app.appid) return
       try {
         const native = await import('hyperfile_local_ops').then((m) => m.default || m)
         const task = await native.uninstallApp(app.appid)
