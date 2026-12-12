@@ -50,6 +50,7 @@ import { beginTextEdit } from '../../utils/FalconTextInput.js'
 import { addNotification, updateNotification, completeNotification } from '../../utils/Notifications.js'
 
 const APP_ID = '8026111800000011'
+const COMPONENT_NAME = '阅读器'
 const COMPONENT_ID = 'hyperfile.reader'
 const DATA_DIR = '/userdisk/HyperFile_Data/components'
 const SETTINGS_FILE = DATA_DIR + '/settings.json'
@@ -197,7 +198,7 @@ export default {
         const apps = await native.listApps()
         this.installed = Array.isArray(apps) && apps.some(app => String(app.appid || app.appId || '') === APP_ID)
         if (this.releases.length) this.releases[0].updateState = !this.installed ? 'not-installed' : (!installedRecord.commit || !latestCommit ? 'unknown' : (String(installedRecord.commit).toLowerCase() === latestCommit ? 'current' : 'available'))
-        if (!this.releases.length) this.status = '当前通道没有可用的阅读器组件'
+        if (!this.releases.length) this.status = '当前通道没有可用的' + COMPONENT_NAME + '组件'
       } catch (e) {
         this.error = '读取组件列表失败：' + (e && e.message ? e.message : e)
       } finally {
