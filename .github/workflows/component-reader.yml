@@ -3,10 +3,10 @@ name: Build Reader Component
 on:
   push:
     branches: [master, 'feature/**']
-    paths: ["components/reader/**", "components/registry.json"]
+    paths: ["components/reader/**"]
   pull_request:
     branches: [master, 'feature/**']
-    paths: ["components/reader/**", "components/registry.json"]
+    paths: ["components/reader/**"]
   workflow_dispatch:
 
 permissions:
