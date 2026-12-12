@@ -12,6 +12,7 @@
     "app-store-settings": "pages/app-store-settings/app-store-settings.vue",
     "app-update": "pages/app-update/app-update.vue",
     "app-update-settings": "pages/app-update-settings/app-update-settings.vue",
-    "notifications": "pages/notifications/notifications.vue"
+    "notifications": "pages/notifications/notifications.vue",
+    "reader-component-manager": "pages/reader-component-manager/reader-component-manager.vue"
   }
 }
