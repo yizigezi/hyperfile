@@ -786,6 +786,7 @@ export default {
         { name: 'Readex 书架', icon: '/assets/icons/menu_book.png', action: 'shelf' },
         { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' },
         { name: '组件管理', icon: '/assets/icons/video.png', action: 'component-manager' },
+        { name: '阅读器组件', icon: '/assets/icons/menu_book.png', action: 'reader-component-manager' },
         { name: '应用源', icon: '/assets/icons/package.png', action: 'app-store' }
       ],
       installedApps: [],
@@ -1099,6 +1100,7 @@ export default {
       else if (app.action === 'shelf') this.OpenShelf()
       else if (app.action === 'app-manager') this.switchPage('app-manager')
       else if (app.action === 'component-manager') this.switchPage('component-manager')
+      else if (app.action === 'reader-component-manager') $falcon.navTo('reader-component-manager')
       else if (app.action === 'app-store') this.switchPage('app-store')
       // Legacy compatibility: keep handling old HyperMail entries, but do not expose a launcher.
     },
