@@ -25,6 +25,28 @@
       "latestStableCommit": null,
       "latestDevTag": "VIDEO-PLAYER-DEV",
       "latestDevCommit": "7b90d23e68c649253da81245c1e349f9a160eff1"
+    },
+    {
+      "id": "hyperfile.reader",
+      "name": "Reader",
+      "description": "X5 TXT / EPUB / UMD 独立阅读器（Falcon MiniApp）",
+      "appId": "8026111800000011",
+      "directory": "components/reader",
+      "platforms": [
+        "youdao-x5"
+      ],
+      "architectures": [
+        "armv7hf"
+      ],
+      "channels": [
+        "stable",
+        "dev"
+      ],
+      "updatedAt": "2026-12-12T00:00:00.000Z",
+      "latestStableTag": null,
+      "latestStableCommit": null,
+      "latestDevTag": null,
+      "latestDevCommit": null
     }
   ]
 }

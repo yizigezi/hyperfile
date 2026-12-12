@@ -1,0 +1,96 @@
+name: Build Reader Component
+
+on:
+  push:
+    branches: [master, 'feature/**']
+    paths: ["components/reader/**", "components/registry.json"]
+  pull_request:
+    branches: [master, 'feature/**']
+    paths: ["components/reader/**", "components/registry.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reader-component-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build X5 ARMv7HF Reader MiniApp
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+      - name: Install Falcon CLI
+        run: npm install --global aiot-vue-cli@1.0.32
+      - name: Install dependencies
+        working-directory: components/reader
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install Zig
+        run: python3 -m pip install ziglang==0.17.1
+      - name: Build native JSAPI
+        working-directory: components/reader
+        run: npm run build:native
+      - name: Check component
+        working-directory: components/reader
+        run: npm run check
+      - name: Build AMR
+        working-directory: components/reader
+        run: npm run build:prod
+      - name: Prepare release
+        if: github.event_name != 'pull_request'
+        working-directory: components/reader
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_NAME" = "master" ]; then CHANNEL=stable; TAG=READER-STABLE
+          else CHANNEL=dev; TAG=READER-DEV; fi
+          mapfile -t packages < <(find . -maxdepth 1 -type f -name '*.amr' -printf '%f\n')
+          [ "${#packages[@]}" -eq 1 ] || { echo "Expected exactly one AMR" >&2; exit 1; }
+          mv "${packages[0]}" HyperReader.amr
+          cat > release-manifest.json <<EOF
+          {
+            "id": "hyperfile.reader",
+            "appId": "8026111800000011",
+            "channel": "$CHANNEL",
+            "platform": ["youdao-x5"],
+            "architecture": ["armv7hf"],
+            "build": {"commit": "$GITHUB_SHA", "tag": "$TAG"}
+          }
+          EOF
+          sha256sum HyperReader.amr release-manifest.json > SHA256SUMS
+          echo "$CHANNEL" > .release-channel
+          echo "$TAG" > .release-tag
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperreader-amr
+          path: |
+            components/reader/HyperReader.amr
+            components/reader/release-manifest.json
+            components/reader/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish rolling release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+        working-directory: components/reader
+        run: |
+          set -euo pipefail
+          TAG="$(cat .release-tag)"
+          CHANNEL="$(cat .release-channel)"
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG" --force
+          if [ "$CHANNEL" = dev ]; then
+            gh release create "$TAG" HyperReader.amr release-manifest.json SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes "Rolling development channel build. Commit: $GITHUB_SHA"
+          else
+            gh release create "$TAG" HyperReader.amr release-manifest.json SHA256SUMS --target "$GITHUB_SHA" --title "$TAG" --notes "Rolling stable channel build. Commit: $GITHUB_SHA"
+          fi

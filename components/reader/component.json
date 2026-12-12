@@ -1,0 +1,27 @@
+{
+  "id": "hyperfile.reader",
+  "name": "Reader",
+  "version": "0.1.0",
+  "description": "HyperFile 独立文本与电子书阅读器 MiniApp",
+  "appId": "8026111800000011",
+  "platform": [
+    "youdao-x5"
+  ],
+  "architecture": [
+    "armv7hf"
+  ],
+  "runtime": "falcon-quickjs",
+  "entry": "reader",
+  "package": {
+    "type": "amr",
+    "asset": "HyperReader.amr",
+    "sha256File": "SHA256SUMS"
+  },
+  "permissions": [
+    "local-file-read"
+  ],
+  "compatibility": {
+    "glibc": "2.23",
+    "kernel": "4.19"
+  }
+}
