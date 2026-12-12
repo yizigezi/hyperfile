@@ -56,7 +56,8 @@ async function migrateLegacyShelf() {
   try {
     if (await fs.exists(SHELF_FILE)) return
     if (!(await fs.exists(LEGACY_SHELF_DIR + '/shelf.json'))) return
-    await fs.mkdir(SHELF_DIR)\n    await copyPath(LEGACY_SHELF_DIR, SHELF_DIR)
+    await fs.mkdir(SHELF_DIR)
+    await copyPath(LEGACY_SHELF_DIR, SHELF_DIR)
     console.log('[Bookshelf] 已从旧目录迁移书架数据')
   } catch (e) {
     // 迁移失败不影响后续流程（相当于全新书架）
