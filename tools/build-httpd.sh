@@ -16,7 +16,7 @@ case "$TARGET" in
   arm64)
     OUT="$ROOT/native/dist-arm64"
     LIBS="$ROOT/libs"
-    GLIBC="2.29"
+    GLIBC="2.27"
     TARGET_TRIPLE="aarch64-linux-gnu.$GLIBC"
     EXPECT_MACHINE="AArch64"
     ;;
