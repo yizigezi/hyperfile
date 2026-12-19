@@ -44,7 +44,7 @@
   </div>
 </template>
 <script>
-import { updateBookSettings } from '../../utils/Bookshelf.js'
+import { listBooks, updateBookSettings } from '../../utils/Bookshelf.js'
 import { getReaderSettings, setReaderSettings, loadReaderSettings } from '../../utils/ReaderSession.js'
 export default {
   name: 'shelf-settings',
@@ -56,7 +56,6 @@ export default {
     this.draft = getReaderSettings()
     const options = this.$page && this.$page.options ? this.$page.options : {}
     if (options.bookId) {
-      const { listBooks } = await import('../../utils/Bookshelf.js')
       const books = await listBooks()
       this.book = books.find(item => item.id === options.bookId) || null
       if (this.book) this.draft = { fontSize: this.book.fontSize, lineHeight: this.book.lineHeight }
