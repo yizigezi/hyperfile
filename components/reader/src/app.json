@@ -1,5 +1,6 @@
 {
   "pages": {
+    "shelf": "pages/shelf/shelf.vue",
     "reader": "pages/reader/reader.vue"
   }
 }
