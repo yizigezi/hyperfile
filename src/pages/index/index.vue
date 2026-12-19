@@ -1093,7 +1093,7 @@ export default {
       if (!app) return
       if (app.action === 'share') this.switchPage('share')
       else if (app.action === 'shelf') this.OpenShelf()
-      else if (app.action === 'standalone-reader') $falcon.navTo('falcon://8026111800000011/reader')
+      else if (app.action === 'standalone-reader') $falcon.navTo('falcon://8026111800000011/shelf')
       else if (app.action === 'app-manager') this.switchPage('app-manager')
       else if (app.action === 'component-manager') this.switchPage('component-manager')
       else if (app.action === 'app-store') this.switchPage('app-store')
