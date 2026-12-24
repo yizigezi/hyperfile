@@ -791,6 +791,7 @@ export default {
       received: 0,
       files: [],
       devices: [],
+      deviceRefreshScheduled: false,
       appEntries: [
         { name: 'Wi-Fi 共享', icon: '/assets/icons/wifi.png', action: 'share' },
         { name: 'Readex 书架', icon: '/assets/icons/menu_book.png', action: 'shelf' },
@@ -2020,6 +2021,15 @@ export default {
       } catch (e) {
         this.devices = []
       }
+      this.ScheduleDeviceRefresh()
+    },
+    ScheduleDeviceRefresh() {
+      if (this.deviceRefreshScheduled || !this.running || this.page !== 'share') return
+      this.deviceRefreshScheduled = true
+      this.$page.setTimeout(() => {
+        this.deviceRefreshScheduled = false
+        if (this.page === 'share' && this.running) this.RefreshDevices()
+      }, 3000)
     },
     async RefreshStatus() {
       try {
