@@ -13,6 +13,7 @@ export default {
     running = false;
     return { running: false, port: 8080, ip: '', dir: '', received };
   },
+  async devices() { return running ? [] : []; },
   async status() {
     return {
       running,
