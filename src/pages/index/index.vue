@@ -227,6 +227,20 @@
             <text class="share-info-value">{{ formatSize(received) }}</text>
           </scroller>
         </div>
+        <div class="share-devices-card">
+          <scroller class="card-scroll" scroll-y="true" show-scrollbar="false">
+            <text class="section-heading">附近的 HyperFile 设备</text>
+            <text class="share-muted">同一 Wi-Fi 自动发现 · {{ devices.length }} 台在线</text>
+            <div v-if="devices.length === 0" class="shared-empty">
+              <text class="empty-text">{{ running ? '正在搜索设备…' : '启动共享服务后开始搜索' }}</text>
+            </div>
+            <div class="device-peer-row" v-for="device in devices" :key="device.id">
+              <text class="device-peer-name">{{ device.name || 'HyperFile 设备' }}</text>
+              <text class="device-peer-address">{{ device.ip }}:{{ device.port }}</text>
+            </div>
+            <text class="side-footnote">当前版本仅提供设备发现，文件传输随后接入</text>
+          </scroller>
+        </div>
       </scroller>
     </div>
 
@@ -781,6 +795,8 @@ export default {
       ip: '',
       qrUrl: '',
       updateToken: '',
+      devices: [],
+      deviceRefreshScheduled: false,
       received: 0,
       files: [],
       appEntries: [
@@ -2268,6 +2284,28 @@ export default {
     async refreshShare() {
       await this.RefreshStatus()
       await this.RefreshFiles()
+      await this.RefreshDevices()
+    },
+    async RefreshDevices() {
+      if (!this.running) {
+        this.devices = []
+        return
+      }
+      try {
+        const http = await getHttp()
+        this.devices = await http.devices()
+      } catch (e) {
+        this.devices = []
+      }
+      this.ScheduleDeviceRefresh()
+    },
+    ScheduleDeviceRefresh() {
+      if (this.deviceRefreshScheduled || !this.running || this.page !== 'share') return
+      this.deviceRefreshScheduled = true
+      this.$page.setTimeout(() => {
+        this.deviceRefreshScheduled = false
+        if (this.page === 'share' && this.running) this.RefreshDevices()
+      }, 3000)
     },
     async RefreshStatus() {
       try {
@@ -2279,6 +2317,7 @@ export default {
         this.received = st.received || 0
         this.qrUrl = st.running && st.ip ? 'http://' + st.ip + ':' + st.port + '/' : ''
         this.updateToken = st.running ? String(await http.updateToken() || '').trim() : ''
+        if (!st.running) this.devices = []
       } catch (e) {
         this.showToast('共享服务状态获取失败')
       }
@@ -2341,6 +2380,7 @@ export default {
         this.running = !!status.running
         this.qrUrl = ''
         this.updateToken = ''
+        this.devices = []
         this.showToast('共享服务已停止')
       } catch (e) {
         this.showToast('停止服务失败：' + (e && e.message ? e.message : e))
@@ -2359,6 +2399,7 @@ export default {
         this.received = status.received || 0
         this.qrUrl = status.ip ? 'http://' + status.ip + ':' + status.port + '/' : ''
         this.updateToken = this.running ? String(await http.updateToken() || '').trim() : ''
+        await this.RefreshDevices()
         this.showToast(this.running ? '共享服务已启动' : '启动失败')
       } catch (e) {
         this.showToast('启动失败：' + (e && e.message ? e.message : e))
@@ -2432,6 +2473,10 @@ export default {
 .app-store-channel-option-active { background-color:@primary-container; }
 .app-store-channel-option-active text { color:@on-primary-container; font-weight:bold; }
 
+.share-devices-card { width:260px; height:100%; margin-right:14px; padding:18px; flex-shrink:0; border-radius:16px; background-color:@surface-container; }
+.device-peer-row { padding:10px 0; flex-direction:column; border-bottom:1px solid @outline-variant; }
+.device-peer-name { color:@on-surface; font-size:13px; font-weight:bold; }
+.device-peer-address { margin-top:4px; color:@on-surface-variant; font-size:11px; }
 .component-manager-body { flex-direction:column; }
 
 .component-settings-body,.app-update-body { flex:1; padding:12px 18px; flex-direction:column; }
