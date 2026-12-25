@@ -40,7 +40,7 @@ fi
 mkdir -p "$OUT" "$LIBS"
 echo "== Build standalone hyperfile-httpd ($TARGET) =="
 "${CC[@]}" -O2 -g0 -fno-ident -I "$INC" \
-  "$ROOT/native/http_server.c" "$ROOT/native/web_shell.c" "$ROOT/native/file_manager.c" "$ROOT/native/app_manager.c" "$ROOT/native/amr_info.c" \
+  "$ROOT/native/http_server.c" "$ROOT/native/device_discovery.c" "$ROOT/native/web_shell.c" "$ROOT/native/file_manager.c" "$ROOT/native/app_manager.c" "$ROOT/native/amr_info.c" \
   "$ROOT/native/amr_update.c" "$ROOT/native/httpd_main.c" \
   -lpthread -o "$OUT/hyperfile-httpd"
 
