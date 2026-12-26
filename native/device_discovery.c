@@ -24,7 +24,7 @@
 #include <fcntl.h>
 
 #define HF_DISCOVERY_PORT 37845
-#define HF_DISCOVERY_INTERVAL 3
+#define HF_DISCOVERY_INTERVAL 1
 #define HF_PEER_TTL 10
 #define HF_PEER_LIMIT 24
 #define HF_PACKET_SIZE 64
@@ -70,18 +70,77 @@ static uint32_t random_id(void)
     return value ? value : 1U;
 }
 
+static size_t utf8_sequence_length(const unsigned char *p, size_t available)
+{
+    if (available >= 2 && p[0] >= 0xC2 && p[0] <= 0xDF &&
+        (p[1] & 0xC0) == 0x80) return 2;
+    if (available >= 3 && p[0] >= 0xE0 && p[0] <= 0xEF &&
+        (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+        if (p[0] == 0xE0 && p[1] < 0xA0) return 0;
+        if (p[0] == 0xED && p[1] >= 0xA0) return 0;
+        return 3;
+    }
+    if (available >= 4 && p[0] >= 0xF0 && p[0] <= 0xF4 &&
+        (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80 &&
+        (p[3] & 0xC0) == 0x80) {
+        if (p[0] == 0xF0 && p[1] < 0x90) return 0;
+        if (p[0] == 0xF4 && p[1] >= 0x90) return 0;
+        return 4;
+    }
+    return 0;
+}
+
 static void local_name(char *out, size_t capacity)
 {
-    char raw[128] = "HyperFile";
-    size_t j = 0;
-    if (gethostname(raw, sizeof(raw) - 1) != 0 || !raw[0])
-        snprintf(raw, sizeof(raw), "HyperFile");
-    raw[sizeof(raw) - 1] = '\0';
-    for (size_t i = 0; raw[i] && j + 1 < capacity; ++i) {
+    char raw[128] = "";
+    char username[96] = "";
+    FILE *fp;
+    size_t j = 0, raw_len;
+
+    if (!out || capacity == 0) return;
+    fp = fopen("/userdisk/DictPenData/userName", "r");
+    if (fp) {
+        if (fgets(username, sizeof(username), fp) == NULL) username[0] = '\0';
+        fclose(fp);
+    }
+    username[sizeof(username) - 1] = '\0';
+    raw_len = strlen(username);
+    while (raw_len > 0 && (username[raw_len - 1] == '\n' ||
+           username[raw_len - 1] == '\r' || username[raw_len - 1] == ' ' ||
+           username[raw_len - 1] == '\t')) username[--raw_len] = '\0';
+    {
+        size_t first = 0;
+        while (username[first] == ' ' || username[first] == '\t') first++;
+        if (first) memmove(username, username + first, strlen(username + first) + 1);
+    }
+
+    if (username[0]) {
+        snprintf(raw, sizeof(raw), "%s HyperFile", username);
+    } else {
+        if (gethostname(raw, sizeof(raw) - 1) != 0 || !raw[0])
+            snprintf(raw, sizeof(raw), "HyperFile");
+        raw[sizeof(raw) - 1] = '\0';
+    }
+
+    raw_len = strlen(raw);
+    for (size_t i = 0; i < raw_len && j + 1 < capacity;) {
         unsigned char c = (unsigned char)raw[i];
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-            (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ' ')
+            (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ' ') {
             out[j++] = (char)c;
+            i++;
+        } else if (c >= 0xC2) {
+            size_t sequence = utf8_sequence_length((const unsigned char *)raw + i, raw_len - i);
+            if (sequence && j + sequence < capacity) {
+                memcpy(out + j, raw + i, sequence);
+                j += sequence;
+                i += sequence;
+            } else {
+                i++;
+            }
+        } else {
+            i++;
+        }
     }
     if (!j) snprintf(out, capacity, "HyperFile");
     else out[j] = '\0';
@@ -122,11 +181,26 @@ static void remember_peer(const hf_beacon_t *packet,
     snprintf(slot->ip, sizeof(slot->ip), "%s", ip);
     {
         size_t j = 0;
-        for (size_t k = 0; k < sizeof(packet->name) && packet->name[k] && j + 1 < sizeof(slot->name); ++k) {
+        for (size_t k = 0; k < sizeof(packet->name) && packet->name[k] && j + 1 < sizeof(slot->name);) {
             unsigned char ch = (unsigned char)packet->name[k];
             if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
-                (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == ' ')
+                (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == ' ') {
                 slot->name[j++] = (char)ch;
+                ++k;
+            } else if (ch >= 0xC2) {
+                size_t sequence = utf8_sequence_length(
+                    (const unsigned char *)packet->name + k,
+                    sizeof(packet->name) - k);
+                if (sequence && j + sequence < sizeof(slot->name)) {
+                    memcpy(slot->name + j, packet->name + k, sequence);
+                    j += sequence;
+                    k += sequence;
+                } else {
+                    ++k;
+                }
+            } else {
+                ++k;
+            }
         }
         if (!j) snprintf(slot->name, sizeof(slot->name), "HyperFile");
         else slot->name[j] = '\0';
