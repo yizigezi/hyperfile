@@ -67,6 +67,14 @@
             </div>
           </div>
           <text class="dialog-description">关闭音频后会重新启动播放器，可用于判断卡顿是否与音频输出链路有关。</text>
+          <div class="setting-divider"></div>
+          <text class="reader-setting-label">音频速度（调试）</text>
+          <div class="segment video-speed-options">
+            <div v-for="speed in [0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15]" :key="speed" :class="Math.abs(audioSpeed - speed) < 0.001 ? 'segment-item-active' : 'segment-item'" @click="changeAudioSpeed(speed)">
+              <text :class="Math.abs(audioSpeed - speed) < 0.001 ? 'segment-text-active' : 'segment-text'">{{ speed.toFixed(2) }}x</text>
+            </div>
+          </div>
+          <text class="dialog-description">仅调整音频速度，不改变画面速度。切换后会从当前进度重新启动，用于排查声音偏快问题；正常值为 1.00x。</text>
         </div>
       </div>
     </div>
@@ -98,6 +106,7 @@ export default {
       aspectMode: 'contain',
       outputFps: 24,
       audioEnabled: true,
+      audioSpeed: 1.00,
       settingsVisible: false
     }
   },
@@ -162,7 +171,7 @@ export default {
       const result = this.player.open(
         this.filePath, startMs || 0, this.durationMs || 0, this.outputFps, this.audioEnabled ? 1 : 0,
         rect.transpose, rect.x, rect.y, rect.width, rect.height,
-        null, null, null, null, this.aspectMode === 'stretch' ? 1 : 0
+        null, null, null, null, this.aspectMode === 'stretch' ? 1 : 0, this.audioSpeed
       )
       if (!result || result.ok !== true) {
         throw new Error(result && result.error ? result.error : '原生播放器启动失败')
@@ -202,6 +211,12 @@ export default {
       const value = !!enabled
       if (this.audioEnabled === value) return
       this.audioEnabled = value
+      this.applyPlaybackSettings()
+    },
+    changeAudioSpeed(speed) {
+      const value = Number(speed)
+      if ([0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15].indexOf(value) < 0 || Math.abs(this.audioSpeed - value) < 0.001) return
+      this.audioSpeed = value
       this.applyPlaybackSettings()
     },
     applyPlaybackSettings() {
@@ -344,5 +359,20 @@ export default {
   margin-top: 10px;
   margin-bottom: 10px;
   justify-content: space-around;
+}
+
+.video-speed-options {
+  width: 100%;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.video-speed-options .segment-item,
+.video-speed-options .segment-item-active {
+  width: 52px;
+  flex-shrink: 0;
+  margin: 3px;
 }
 </style>
