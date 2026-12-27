@@ -13,8 +13,10 @@ on:
     branches:
       - master
       - feature/component-ecosystem
+      - feature/hyperapps-runtime
     paths:
       - "components/video-player/**"
+      - ".github/workflows/component-video-player.yml"
   workflow_dispatch:
 
 permissions:
