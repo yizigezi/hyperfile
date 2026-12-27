@@ -339,6 +339,7 @@ struct session {
     long position_ms;
     long frames;
     int audio_enabled;   /* 请求带音频 */
+    double audio_speed;  /* 调试音频速度倍率；1.0=正常 */
     int audio_is_bt;     /* 本次会话是否把音频送到了蓝牙 */
     int audio_rate;      /* 音频采样率：44100 内置 / 48000 蓝牙；0=尚未探测（open 时置0） */
     char audio_dev[128]; /* 实际使用的 aplay -D 设备（空=ALSA 默认） */
@@ -545,6 +546,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     char rbuf[32];
     char vf[256]; /* portrait rotation + scale mode + framebuffer orientation */
     char arbuf[16]; /* 音频采样率（蓝牙 48000 / 内置 44100） */
+    char atempo[32];
     char hdr[544]; /* "Referer: <url>\r\n"，仅当设置了 referer 才用 */
     char logfd_path_check[8];
 
@@ -622,6 +624,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(start_ms / 1000), (long)(start_ms % 1000));
     snprintf(rbuf, sizeof(rbuf), "%d", s->fps);
     snprintf(arbuf, sizeof(arbuf), "%d", s->audio_rate > 0 ? s->audio_rate : 44100);
+    snprintf(atempo, sizeof(atempo), "atempo=%.2f", s->audio_speed > 0.0 ? s->audio_speed : 1.0);
     (void)logfd_path_check;
 
     pid = fork();
@@ -748,6 +751,8 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             if (with_audio) {
             argv[i++] = "-map";
             argv[i++] = s->audio_input[0] ? "1:a:0?" : "0:a:0?";
+            argv[i++] = "-af";
+            argv[i++] = atempo;
             /* async 已移除（第五档回滚）：aresample=async 是变速重采样，会拉伸/压缩音频
              * 填补时间戳空洞 → "声音变粗/变调"；且其变速输出扰乱 SBC 编码同步 → 左右耳单边。
              * 症状时间线：两者均自引入 async 的 v3 起出现，v2（无 async）从未有过。 */
@@ -884,6 +889,7 @@ static int spawn_ffaudio(struct session *s) {
     char ss[32];
     char arbuf[16];
     char hdr[544];
+    char atempo[32];
     /* DASH 使用独立音轨 URL；普通 MP4 等单文件则从主输入单独读取音轨。
      * 两种情况都让音频解码脱离视频 FFmpeg 进程，避免音频解码被视频滤镜/软解挤占。 */
     const char *audio_source = s->audio_input[0] ? s->audio_input : s->input;
@@ -893,6 +899,7 @@ static int spawn_ffaudio(struct session *s) {
     fcntl(apipe[1], F_SETPIPE_SZ, 262144);
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(s->start_ms / 1000), (long)(s->start_ms % 1000));
     snprintf(arbuf, sizeof(arbuf), "%d", s->audio_rate > 0 ? s->audio_rate : 44100);
+    snprintf(atempo, sizeof(atempo), "atempo=%.2f", s->audio_speed > 0.0 ? s->audio_speed : 1.0);
 
     pid = fork();
     if (pid < 0) {
@@ -953,6 +960,8 @@ static int spawn_ffaudio(struct session *s) {
         argv[i++] = (char *)audio_source;
         argv[i++] = "-map";
         argv[i++] = "0:a:0";
+        argv[i++] = "-af";
+        argv[i++] = atempo;
         argv[i++] = "-ac";
         argv[i++] = "2";
         argv[i++] = "-ar";
@@ -1124,7 +1133,8 @@ static long long audio_anchor_ms(const struct session *s) {
     double bytes_per_ms = ((double)(s->audio_rate > 0 ? s->audio_rate : 44100)) * 4.0 / 1000.0;
     long long audible = (long long)s->writer_bytes - (long long)pipe_pending_bytes(s) - s->alsa_buf_bytes;
     if (audible < 0) audible = 0;
-    return (long long)((double)audible / bytes_per_ms);
+    /* atempo 改变音频内容推进速度；时钟也必须按倍率换算。 */
+    return (long long)(((double)audible / bytes_per_ms) * (s->audio_speed > 0.0 ? s->audio_speed : 1.0));
 }
 
 /* v2.9.4 直播长跑趋势落盘：约 1 行/秒（调用点在 video_thread 墙钟分支的每秒边界）。
@@ -1728,6 +1738,7 @@ static void stop_children(struct session *s) {
 
 static void session_reset(struct session *s) {
     s->pause_flag = 0;
+    s->audio_speed = 1.0;
     s->state = ST_IDLE;
     s->has_session = 0;
     s->frames = 0;
@@ -2024,7 +2035,7 @@ static int valid_referer(const char *s) {
     return 1;
 }
 
-/* open(input, startMs, durationMs, fps, audio, transpose, x, y, w, h, audioDevice, userAgent, referer, audioInput, scaleMode) */
+/* open(input, startMs, durationMs, fps, audio, transpose, x, y, w, h, audioDevice, userAgent, referer, audioInput, scaleMode, audioSpeed) */
 static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     const char *input = NULL;
     int startMs = 0;
@@ -2037,6 +2048,7 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     int w = 0;
     int h = 0;
     int scaleMode = 0;
+    double audioSpeed = 1.0;
     int videoWidth = 0;
     int videoHeight = 0;
     const char *audioDevice = NULL;
@@ -2064,6 +2076,8 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     if (argc > 10 && !JS_IsUndefined(argv[10]) && !JS_IsNull(argv[10])) audioDevice = JS_ToCString(ctx, argv[10]);
     if (argc > 11 && !JS_IsUndefined(argv[11]) && !JS_IsNull(argv[11])) userAgent = JS_ToCString(ctx, argv[11]);
     if (argc > 12 && !JS_IsUndefined(argv[12]) && !JS_IsNull(argv[12])) referer = JS_ToCString(ctx, argv[12]);
+    if (argc > 15 && !JS_IsUndefined(argv[15]) && !JS_IsNull(argv[15])) JS_ToFloat64(ctx, &audioSpeed, argv[15]);
+    if (audioSpeed < 0.75 || audioSpeed > 1.25) audioSpeed = 1.0;
 
     if (!input[0] || strlen(input) >= sizeof(s->input) || strstr(input, "..")) {
         JS_FreeCString(ctx, input);
@@ -2164,6 +2178,7 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
         s->audio_input[0] = '\0';
     }
     s->audio_rate = 0; /* 新会话：开播时重新探测蓝牙/采样率（seek 重启走 session_start 复用） */
+    s->audio_speed = audioSpeed;
     s->render_paused = 0;
     s->out_w = w;
     s->out_h = h;
