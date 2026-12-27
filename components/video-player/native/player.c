@@ -1317,6 +1317,12 @@ static void *video_thread(void *arg) {
             failed = 1;
             break;
         }
+        /* 首帧解码完成即释放音频预蓄门；首帧本身仍暂存于 buf，等待音频时钟推进后再显示。
+         * 这样不会再出现"首帧立即落屏、音频等 800ms 预蓄 + ALSA 缓冲后才出声"的固定错位。 */
+        if (s->frames == 0 && !s->video_first_frame) {
+            s->video_first_frame = 1;
+            s->last_blit_at = now_seconds();
+        }
         /* Keep the pending frame while paused; do not drain buffered frames. */
         while (s->pause_flag && !s->stop_flag) usleep(5000);
         if (s->stop_flag) break;
@@ -1396,12 +1402,15 @@ static void *video_thread(void *arg) {
             /* durl（音视频同进程）等待限幅：视频线程不读帧 → video pipe 满 → ffmpeg 阻塞
              * → 音频断供 → 锚停走 → 继续等 = 死锁。限幅后贴屏放行 pipe 解锁 ffmpeg。
              * DASH 音频独立进程，无此耦合 → 不限幅（供给停滞时画面冻结等声）。 */
-            int wait_cap = s->audio_input[0] ? 0 : AV_WAIT_CAP_MS;
-            while (!s->stop_flag && s->audio_alive && s->frames > 0 && apos < due) {
+            /* 首帧也必须服从音频可闻时钟：writer 已由"首帧解码完成"释放，
+             * 但 aplay/ALSA 尚未真正播出时 audio_anchor_ms 仍停在 0。
+             * 首帧最多等 5s，避免设备异常时永久卡住；后续帧沿用原有 durl 限幅策略。 */
+            int wait_cap = (s->frames == 0) ? 5000 : (s->audio_input[0] ? 0 : AV_WAIT_CAP_MS);
+            while (!s->stop_flag && s->audio_alive && apos < due) {
                 usleep(2000);
                 waited += 2;
                 if (wait_cap && waited >= wait_cap) break;
-                apos = s->start_ms + audio_anchor_ms(s);
+                apos = s->audio_base_ms + audio_anchor_ms(s);
             }
             if (s->stop_flag) break;
             drift = apos - due;
