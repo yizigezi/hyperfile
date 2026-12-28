@@ -339,8 +339,8 @@ struct session {
     long position_ms;
     long frames;
     int audio_enabled;   /* 请求带音频 */
-    double audio_speed;
-    int audio_delay_ms;  /* 调试音频速度倍率；1.0=正常 */
+    double audio_speed;  /* 调试音频速度倍率；1.0=正常 */
+    int audio_delay_ms;  /* 音频相对画面的时间偏移；正值延后，负值提前 */
     int audio_is_bt;     /* 本次会话是否把音频送到了蓝牙 */
     int audio_rate;      /* 音频采样率：44100 内置 / 48000 蓝牙；0=尚未探测（open 时置0） */
     char audio_dev[128]; /* 实际使用的 aplay -D 设备（空=ALSA 默认） */
@@ -547,7 +547,6 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     char rbuf[32];
     char vf[256]; /* portrait rotation + scale mode + framebuffer orientation */
     char arbuf[16]; /* 音频采样率（蓝牙 48000 / 内置 44100） */
-    char atempo[32];
     char afilter[96];
     char hdr[544]; /* "Referer: <url>\r\n"，仅当设置了 referer 才用 */
     char logfd_path_check[8];
