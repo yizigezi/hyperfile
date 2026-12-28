@@ -339,7 +339,8 @@ struct session {
     long position_ms;
     long frames;
     int audio_enabled;   /* 请求带音频 */
-    double audio_speed;  /* 调试音频速度倍率；1.0=正常 */
+    double audio_speed;
+    int audio_delay_ms;  /* 调试音频速度倍率；1.0=正常 */
     int audio_is_bt;     /* 本次会话是否把音频送到了蓝牙 */
     int audio_rate;      /* 音频采样率：44100 内置 / 48000 蓝牙；0=尚未探测（open 时置0） */
     char audio_dev[128]; /* 实际使用的 aplay -D 设备（空=ALSA 默认） */
@@ -547,6 +548,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     char vf[256]; /* portrait rotation + scale mode + framebuffer orientation */
     char arbuf[16]; /* 音频采样率（蓝牙 48000 / 内置 44100） */
     char atempo[32];
+    char afilter[96];
     char hdr[544]; /* "Referer: <url>\r\n"，仅当设置了 referer 才用 */
     char logfd_path_check[8];
 
@@ -624,7 +626,13 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(start_ms / 1000), (long)(start_ms % 1000));
     snprintf(rbuf, sizeof(rbuf), "%d", s->fps);
     snprintf(arbuf, sizeof(arbuf), "%d", s->audio_rate > 0 ? s->audio_rate : 44100);
-    snprintf(atempo, sizeof(atempo), "atempo=%.2f", s->audio_speed > 0.0 ? s->audio_speed : 1.0);
+    if (s->audio_delay_ms > 0) {
+        snprintf(afilter, sizeof(afilter), "atempo=%.2f,adelay=%d|%d",
+                 s->audio_speed > 0.0 ? s->audio_speed : 1.0, s->audio_delay_ms, s->audio_delay_ms);
+    } else {
+        snprintf(afilter, sizeof(afilter), "atempo=%.2f",
+                 s->audio_speed > 0.0 ? s->audio_speed : 1.0);
+    }
     (void)logfd_path_check;
 
     pid = fork();
@@ -954,6 +962,11 @@ static int spawn_ffaudio(struct session *s) {
         }
         argv[i++] = "-thread_queue_size";
         argv[i++] = AV_PREFETCH_PACKETS_AUDIO_STR; /* v2.2.0 音轨独立预取（≈18s） */
+        if (s->audio_delay_ms < 0) {
+            long audio_start = s->start_ms + s->audio_delay_ms;
+            if (audio_start < 0) audio_start = 0;
+            snprintf(ss, sizeof(ss), "%ld.%03ld", audio_start / 1000, audio_start % 1000);
+        }
         argv[i++] = "-ss";
         argv[i++] = ss;
         argv[i++] = "-i";
@@ -961,7 +974,7 @@ static int spawn_ffaudio(struct session *s) {
         argv[i++] = "-map";
         argv[i++] = "0:a:0";
         argv[i++] = "-af";
-        argv[i++] = atempo;
+        argv[i++] = afilter;
         argv[i++] = "-ac";
         argv[i++] = "2";
         argv[i++] = "-ar";
@@ -1134,7 +1147,11 @@ static long long audio_anchor_ms(const struct session *s) {
     long long audible = (long long)s->writer_bytes - (long long)pipe_pending_bytes(s) - s->alsa_buf_bytes;
     if (audible < 0) audible = 0;
     /* atempo 改变音频内容推进速度；时钟也必须按倍率换算。 */
-    return (long long)(((double)audible / bytes_per_ms) * (s->audio_speed > 0.0 ? s->audio_speed : 1.0));
+    {
+        long long position = (long long)(((double)audible / bytes_per_ms) * (s->audio_speed > 0.0 ? s->audio_speed : 1.0));
+        position -= (long long)s->audio_delay_ms;
+        return position > 0 ? position : 0;
+    }
 }
 
 /* v2.9.4 直播长跑趋势落盘：约 1 行/秒（调用点在 video_thread 墙钟分支的每秒边界）。
@@ -2058,6 +2075,7 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     int h = 0;
     int scaleMode = 0;
     double audioSpeed = 1.0;
+    int audioDelayMs = 0;
     int videoWidth = 0;
     int videoHeight = 0;
     const char *audioDevice = NULL;
@@ -2086,7 +2104,10 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     if (argc > 11 && !JS_IsUndefined(argv[11]) && !JS_IsNull(argv[11])) userAgent = JS_ToCString(ctx, argv[11]);
     if (argc > 12 && !JS_IsUndefined(argv[12]) && !JS_IsNull(argv[12])) referer = JS_ToCString(ctx, argv[12]);
     if (argc > 15 && !JS_IsUndefined(argv[15]) && !JS_IsNull(argv[15])) JS_ToFloat64(ctx, &audioSpeed, argv[15]);
+    if (argc > 16 && !JS_IsUndefined(argv[16]) && !JS_IsNull(argv[16])) JS_ToInt32(ctx, &audioDelayMs, argv[16]);
     if (audioSpeed < 0.75 || audioSpeed > 1.25) audioSpeed = 1.0;
+    if (audioDelayMs < -1000) audioDelayMs = -1000;
+    if (audioDelayMs > 2000) audioDelayMs = 2000;
 
     if (!input[0] || strlen(input) >= sizeof(s->input) || strstr(input, "..")) {
         JS_FreeCString(ctx, input);
@@ -2188,6 +2209,7 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     }
     s->audio_rate = 0; /* 新会话：开播时重新探测蓝牙/采样率（seek 重启走 session_start 复用） */
     s->audio_speed = audioSpeed;
+    s->audio_delay_ms = audioDelayMs;
     s->render_paused = 0;
     s->out_w = w;
     s->out_h = h;
