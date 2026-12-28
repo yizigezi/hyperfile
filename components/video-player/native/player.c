@@ -1154,7 +1154,10 @@ static long long audio_anchor_ms(const struct session *s) {
     /* atempo 改变音频内容推进速度；时钟也必须按倍率换算。 */
     {
         long long position = (long long)(((double)audible / bytes_per_ms) * (s->audio_speed > 0.0 ? s->audio_speed : 1.0));
-        position -= (long long)s->audio_delay_ms;
+        long effective_delay = s->audio_delay_ms;
+        /* 起播位置不足以提前这么多时，按可用的媒体前段长度限幅。 */
+        if (effective_delay < -s->start_ms) effective_delay = -s->start_ms;
+        position -= (long long)effective_delay;
         return position > 0 ? position : 0;
     }
 }
