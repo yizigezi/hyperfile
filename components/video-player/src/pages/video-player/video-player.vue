@@ -76,6 +76,17 @@
             </div>
           </div>
           <text class="dialog-description">仅调整音频速度，不改变画面速度。切换后会从当前进度重新启动；正常值为 1.00x。</text>
+          <div class="setting-divider"></div>
+          <text class="reader-setting-label">音频时间延迟</text>
+          <div class="segment video-speed-options">
+            <div v-for="delay in [-500, -250, 0, 250, 500, 750, 1000]" :key="delay" :class="audioDelayMs === delay ? 'segment-item-active' : 'segment-item'" @click="changeAudioDelay(delay)">
+              <text :class="audioDelayMs === delay ? 'segment-text-active' : 'segment-text'">{{ delay > 0 ? '+' : '' }}{{ delay }}ms</text>
+            </div>
+          </div>
+          <text class="dialog-description">正值让声音延后，负值让声音提前。修改后从当前进度重新启动。</text>
+          <div class="setting-divider"></div>
+          <div class="video-settings-save" @click="savePlaybackSettings"><text class="segment-text-active">保存播放设置</text></div>
+          <text class="dialog-description">保存到 HyperApps_Root/config/org.coratech.hyperapps.videoplayer。</text>
           </scroller>
         </div>
       </div>
@@ -85,7 +96,27 @@
 
 <script>
 
-// X5 的逻辑 UI 为 800×254，但 /dev/fb0 是 254×800 竖向坐标。
+import { fs } from '../../../utils/FileSystem/FileSystem.js'
+
+const SETTINGS_DIR = '/userdisk/HyperApps_Root/config'
+const SETTINGS_FILE = SETTINGS_DIR + '/org.coratech.hyperapps.videoplayer'
+const DEFAULT_SETTINGS = { aspectMode: 'contain', outputFps: 24, audioEnabled: true, audioSpeed: 1, audioDelayMs: 0 }
+
+async function loadSavedSettings() {
+  try {
+    const raw = await fs.readFile(SETTINGS_FILE)
+    const saved = JSON.parse(String(raw || ''))
+    return {
+      aspectMode: saved.aspectMode === 'stretch' ? 'stretch' : 'contain',
+      outputFps: [12, 18, 24].indexOf(Number(saved.outputFps)) >= 0 ? Number(saved.outputFps) : 24,
+      audioEnabled: saved.audioEnabled !== false,
+      audioSpeed: [0.85, 0.90, 0.95, 1, 1.05, 1.10, 1.15].indexOf(Number(saved.audioSpeed)) >= 0 ? Number(saved.audioSpeed) : 1,
+      audioDelayMs: [-500, -250, 0, 250, 500, 750, 1000].indexOf(Number(saved.audioDelayMs)) >= 0 ? Number(saved.audioDelayMs) : 0
+    }
+  } catch (e) { return Object.assign({}, DEFAULT_SETTINGS) }
+}
+
+// X5 的逻辑 UI 为 800×254，但 /dev/fb0 是 254×800 竖向坐标.
 // 中间逻辑区域 (68,12,656,230) 映射到 framebuffer (12,76,230,656)。
 // 使用顺时针转置把横向 UI 画面映射到物理 framebuffer。
 const VIDEO_FB_RECT = { transpose: 1, x: 12, y: 76, width: 230, height: 656 }
@@ -109,6 +140,7 @@ export default {
       outputFps: 24,
       audioEnabled: true,
       audioSpeed: 1.00,
+      audioDelayMs: 0,
       settingsVisible: false
     }
   },
@@ -155,6 +187,12 @@ export default {
       this.filePath = String(target.path)
       this.fileName = String(target.name || target.path)
       try {
+        const saved = await loadSavedSettings()
+        this.aspectMode = saved.aspectMode
+        this.outputFps = saved.outputFps
+        this.audioEnabled = saved.audioEnabled
+        this.audioSpeed = saved.audioSpeed
+        this.audioDelayMs = saved.audioDelayMs
         const module = await import('player')
         if (this.closing) return
         this.player = module.default || module
@@ -173,7 +211,7 @@ export default {
       const result = this.player.open(
         this.filePath, startMs || 0, this.durationMs || 0, this.outputFps, this.audioEnabled ? 1 : 0,
         rect.transpose, rect.x, rect.y, rect.width, rect.height,
-        null, null, null, null, this.aspectMode === 'stretch' ? 1 : 0, this.audioSpeed
+        null, null, null, null, this.aspectMode === 'stretch' ? 1 : 0, this.audioSpeed, this.audioDelayMs
       )
       if (!result || result.ok !== true) {
         throw new Error(result && result.error ? result.error : '原生播放器启动失败')
@@ -220,6 +258,22 @@ export default {
       if ([0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15].indexOf(value) < 0 || Math.abs(this.audioSpeed - value) < 0.001) return
       this.audioSpeed = value
       this.applyPlaybackSettings()
+    },
+    changeAudioDelay(delay) {
+      const value = Number(delay)
+      if ([-500, -250, 0, 250, 500, 750, 1000].indexOf(value) < 0 || this.audioDelayMs === value) return
+      this.audioDelayMs = value
+      this.applyPlaybackSettings()
+    },
+    async savePlaybackSettings() {
+      const snapshot = { aspectMode: this.aspectMode, outputFps: this.outputFps, audioEnabled: this.audioEnabled, audioSpeed: this.audioSpeed, audioDelayMs: this.audioDelayMs }
+      try {
+        await fs.mkdir(SETTINGS_DIR).catch(() => {})
+        await fs.writeFile(SETTINGS_FILE, JSON.stringify(snapshot))
+        this.closeSettings()
+      } catch (e) {
+        this.error = '保存播放设置失败：' + (e && e.message ? e.message : String(e))
+      }
     },
     applyPlaybackSettings() {
       this.closeSettings()
@@ -374,5 +428,13 @@ export default {
   margin-top: 10px;
   margin-bottom: 10px;
   justify-content: space-around;
+}
+.video-settings-save {
+  min-height: 38px;
+  margin: 8px 0;
+  align-items: center;
+  justify-content: center;
+  background-color: @primary;
+  border-radius: 8px;
 }
 </style>
