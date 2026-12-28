@@ -897,7 +897,6 @@ static int spawn_ffaudio(struct session *s) {
     char ss[32];
     char arbuf[16];
     char hdr[544];
-    char atempo[32];
     char afilter[96];
     /* DASH 使用独立音轨 URL；普通 MP4 等单文件则从主输入单独读取音轨。
      * 两种情况都让音频解码脱离视频 FFmpeg 进程，避免音频解码被视频滤镜/软解挤占。 */
@@ -908,7 +907,6 @@ static int spawn_ffaudio(struct session *s) {
     fcntl(apipe[1], F_SETPIPE_SZ, 262144);
     snprintf(ss, sizeof(ss), "%ld.%03ld", (long)(s->start_ms / 1000), (long)(s->start_ms % 1000));
     snprintf(arbuf, sizeof(arbuf), "%d", s->audio_rate > 0 ? s->audio_rate : 44100);
-    snprintf(atempo, sizeof(atempo), "atempo=%.2f", s->audio_speed > 0.0 ? s->audio_speed : 1.0);
     if (s->audio_delay_ms > 0) {
         snprintf(afilter, sizeof(afilter), "atempo=%.2f,adelay=%d|%d",
                  s->audio_speed > 0.0 ? s->audio_speed : 1.0, s->audio_delay_ms, s->audio_delay_ms);
