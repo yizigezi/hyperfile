@@ -759,7 +759,7 @@ static int spawn_ffmpeg(struct session *s, long start_ms, int with_audio) {
             argv[i++] = "-map";
             argv[i++] = s->audio_input[0] ? "1:a:0?" : "0:a:0?";
             argv[i++] = "-af";
-            argv[i++] = atempo;
+            argv[i++] = afilter;
             /* async 已移除（第五档回滚）：aresample=async 是变速重采样，会拉伸/压缩音频
              * 填补时间戳空洞 → "声音变粗/变调"；且其变速输出扰乱 SBC 编码同步 → 左右耳单边。
              * 症状时间线：两者均自引入 async 的 v3 起出现，v2（无 async）从未有过。 */
