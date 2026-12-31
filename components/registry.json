@@ -20,11 +20,11 @@
         "stable",
         "dev"
       ],
-      "updatedAt": "2026-12-29T15:42:33.431Z",
+      "updatedAt": "2026-12-31T15:14:54.781Z",
       "latestStableTag": null,
       "latestStableCommit": null,
       "latestDevTag": "VIDEO-PLAYER-DEV",
-      "latestDevCommit": "67235c385d0f006405f51ee96b3f9b8e9697beb0",
+      "latestDevCommit": "7c35def912032aa0235b95840b0c8955fe117f13",
       "packageAsset": "HyperVideoPlayer.amr"
     },
     {
