@@ -96,7 +96,7 @@
 
 <script>
 
-import { fs } from '../../../utils/FileSystem/FileSystem.js'
+import { fs } from '../../utils/FileSystem/FileSystem.js'
 
 const SETTINGS_DIR = '/userdisk/HyperApps_Root/config'
 const SETTINGS_FILE = SETTINGS_DIR + '/org.coratech.hyperapps.videoplayer'
