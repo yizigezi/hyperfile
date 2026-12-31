@@ -2113,7 +2113,7 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     if (argc > 12 && !JS_IsUndefined(argv[12]) && !JS_IsNull(argv[12])) referer = JS_ToCString(ctx, argv[12]);
     if (argc > 15 && !JS_IsUndefined(argv[15]) && !JS_IsNull(argv[15])) JS_ToFloat64(ctx, &audioSpeed, argv[15]);
     if (argc > 16 && !JS_IsUndefined(argv[16]) && !JS_IsNull(argv[16])) JS_ToInt32(ctx, &audioDelayMs, argv[16]);
-    if (audioSpeed < 0.75 || audioSpeed > 1.25) audioSpeed = 1.0;
+    if (!(audioSpeed >= 0.75 && audioSpeed <= 1.25)) audioSpeed = 1.0;
     if (audioDelayMs < -1000) audioDelayMs = -1000;
     if (audioDelayMs > 2000) audioDelayMs = 2000;
 
@@ -2199,6 +2199,7 @@ static JSValue js_open(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
         const char *ai = JS_ToCString(ctx, argv[13]);
         if (ai && ai[0]) {
             if (strlen(ai) >= sizeof(s->audio_input) || strstr(ai, "..")) {
+                pthread_mutex_unlock(&s->mu);
                 JS_FreeCString(ctx, ai);
                 JS_FreeCString(ctx, input);
                 if (audioDevice) JS_FreeCString(ctx, audioDevice);
@@ -2448,8 +2449,10 @@ static JSValue js_seek(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
     pthread_mutex_lock(&s->mu);
     if (s->has_session) {
         int audio = s->audio_enabled;
+        double audio_speed = s->audio_speed;
         stop_children(s);
         session_reset(s);
+        s->audio_speed = audio_speed;
         if (s->frame) {
             rc = session_start(s, ms, audio, NULL);
         }
