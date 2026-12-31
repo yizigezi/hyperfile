@@ -968,7 +968,7 @@ static int spawn_ffaudio(struct session *s) {
         argv[i++] = "-thread_queue_size";
         argv[i++] = AV_PREFETCH_PACKETS_AUDIO_STR; /* v2.2.0 音轨独立预取（≈18s） */
         if (s->audio_delay_ms < 0) {
-            long audio_start = s->start_ms + s->audio_delay_ms;
+            long audio_start = s->start_ms - s->audio_delay_ms;
             if (audio_start < 0) audio_start = 0;
             snprintf(ss, sizeof(ss), "%ld.%03ld", audio_start / 1000, audio_start % 1000);
         }
@@ -1155,8 +1155,6 @@ static long long audio_anchor_ms(const struct session *s) {
     {
         long long position = (long long)(((double)audible / bytes_per_ms) * (s->audio_speed > 0.0 ? s->audio_speed : 1.0));
         long effective_delay = s->audio_delay_ms;
-        /* 起播位置不足以提前这么多时，按可用的媒体前段长度限幅。 */
-        if (effective_delay < -s->start_ms) effective_delay = -s->start_ms;
         position -= (long long)effective_delay;
         return position > 0 ? position : 0;
     }
