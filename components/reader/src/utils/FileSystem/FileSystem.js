@@ -54,6 +54,12 @@ const fs = {
     stat(path) {
         return getFs().then(impl => impl.stat(path));
     },
+    fileInfo(path) {
+        return getFs().then(impl => impl.fileInfo(path));
+    },
+    readRange(path, offset, length) {
+        return getFs().then(impl => impl.readRange(path, offset, length));
+    },
     exists(path) {
         return getFs().then(impl => impl.exists(path));
     },
