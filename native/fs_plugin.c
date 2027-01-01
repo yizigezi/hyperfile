@@ -527,12 +527,84 @@ static JSValue fs_read_binary(JSContext* ctx, JSValueConst this_val, int argc, J
     return make_resolved_promise(ctx, result);
 }
 
+static JSValue fs_read_range(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv)
+{
+    (void)this_val;
+    if (argc < 3) return JS_ThrowTypeError(ctx, "readRange requires path, offset and length");
+    const char* path = JS_ToCString(ctx, argv[0]);
+    if (!path) return JS_EXCEPTION;
+    int64_t offset;
+    int32_t requested;
+    if (JS_ToInt64(ctx, &offset, argv[1]) != 0 || JS_ToInt32(ctx, &requested, argv[2]) != 0) {
+        JS_FreeCString(ctx, path);
+        return JS_EXCEPTION;
+    }
+    if (offset < 0 || requested < 0 || requested > 256 * 1024) {
+        JS_FreeCString(ctx, path);
+        return JS_ThrowRangeError(ctx, "readRange range is invalid or exceeds 256 KiB");
+    }
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        int saved = errno;
+        JS_FreeCString(ctx, path);
+        return make_rejected_promise(ctx, make_error_code(ctx, "readRange", NULL, saved));
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        int saved = errno ? errno : EINVAL;
+        close(fd);
+        JS_FreeCString(ctx, path);
+        return make_rejected_promise(ctx, make_error_code(ctx, "readRange", NULL, saved));
+    }
+    if ((uint64_t)offset > (uint64_t)st.st_size) {
+        close(fd);
+        JS_FreeCString(ctx, path);
+        return make_rejected_promise(ctx, make_error_code(ctx, "readRange", NULL, EINVAL));
+    }
+    size_t length = (size_t)requested;
+    if ((uint64_t)length > (uint64_t)st.st_size - (uint64_t)offset)
+        length = (size_t)((uint64_t)st.st_size - (uint64_t)offset);
+    if (lseek(fd, (off_t)offset, SEEK_SET) < 0) {
+        int saved = errno;
+        close(fd);
+        JS_FreeCString(ctx, path);
+        return make_rejected_promise(ctx, make_error_code(ctx, "readRange", NULL, saved));
+    }
+    uint8_t* buffer = (uint8_t*)malloc(length ? length : 1);
+    if (!buffer) {
+        close(fd);
+        JS_FreeCString(ctx, path);
+        return JS_ThrowOutOfMemory(ctx);
+    }
+    size_t total = 0;
+    while (total < length) {
+        ssize_t amount = read(fd, buffer + total, length - total);
+        if (amount < 0 && errno == EINTR) continue;
+        if (amount < 0) {
+            int saved = errno;
+            free(buffer);
+            close(fd);
+            JS_FreeCString(ctx, path);
+            return make_rejected_promise(ctx, make_error_code(ctx, "readRange", NULL, saved));
+        }
+        if (amount == 0) break;
+        total += (size_t)amount;
+    }
+    close(fd);
+    JS_FreeCString(ctx, path);
+    JSValue result = JS_NewArrayBufferCopy(ctx, buffer, total);
+    free(buffer);
+    return make_resolved_promise(ctx, result);
+}
+
 static int fs_module_init(JSContext* ctx, JSModuleDef* m)
 {
     JSValue fs = JS_NewObject(ctx);
 
     JS_SetPropertyStr(ctx, fs, "readdir", JS_NewCFunction(ctx, fs_readdir, "readdir", 1));
     JS_SetPropertyStr(ctx, fs, "stat", JS_NewCFunction(ctx, fs_stat, "stat", 1));
+    JS_SetPropertyStr(ctx, fs, "fileInfo", JS_NewCFunction(ctx, fs_stat, "fileInfo", 1));
+    JS_SetPropertyStr(ctx, fs, "readRange", JS_NewCFunction(ctx, fs_read_range, "readRange", 3));
     JS_SetPropertyStr(ctx, fs, "exists", JS_NewCFunction(ctx, fs_exists, "exists", 1));
     JS_SetPropertyStr(ctx, fs, "mkdir", JS_NewCFunction(ctx, fs_mkdir, "mkdir", 1));
     JS_SetPropertyStr(ctx, fs, "rm", JS_NewCFunction(ctx, fs_rm, "rm", 1));
