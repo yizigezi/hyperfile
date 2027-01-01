@@ -2,6 +2,7 @@
   "pages": {
     "shelf": "pages/shelf/shelf.vue",
     "shelf-settings": "pages/shelf-settings/shelf-settings.vue",
-    "reader": "pages/reader/reader.vue"
+    "reader": "pages/reader/reader.vue",
+    "add-book": "pages/add-book/add-book.vue"
   }
 }
