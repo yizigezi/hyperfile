@@ -908,6 +908,7 @@ export default {
   methods: {
     onShow() {
       this.initializePage()
+      this.refreshInstalledComponents()
       if (this.page === 'app-store') this.refreshAppStore()
       
       if (this.page === 'about') this.checkAppUpdate()
@@ -1105,9 +1106,14 @@ export default {
         this.showToast('文件路径无效')
         return
       }
-      // 双通道传参：ReaderSession 共享存储 + Falcon 页面参数（BasePage 会保存 $page.options）
-      setReaderTarget(entry.path, entry.name, null)
-      $falcon.navTo('reader', { path: entry.path, name: entry.name })
+      if (!this.readerExInstalled) {
+        this.showToast('请先安装 Reader EX')
+        return
+      }
+      $falcon.navTo('falcon://8026111800000011/reader', {
+        path: entry.path,
+        name: entry.name
+      })
     },
     OpenShelf() {
       $falcon.navTo('shelf')
