@@ -16,6 +16,5 @@ export async function readBinary(path){
 }
 export async function readBookSource(path){
  const ext=String(path||'').split('.').pop().toLowerCase()
- if(ext==='epub'||ext==='umd')return readBinary(path)
- return decodeUtf8(await fs.readFile(path))
+ return readBinary(path)
 }
