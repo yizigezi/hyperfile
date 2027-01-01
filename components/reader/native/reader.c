@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include <errno.h>
 #include <iconv.h>
 #include "quickjs.h"
@@ -63,6 +64,6 @@ static int module_init(JSContext *ctx,JSModuleDef *m){
 static JSModuleDef *module_load(JSContext *ctx,const char *name){
  if(strcmp(name,"reader_native")!=0)return NULL;
  JSModuleDef *m=JS_NewCModule(ctx,name,module_init); if(!m)return NULL;
- JS_AddModuleExport(ctx,m,"default"); JS_AddModuleExport(ctx,m,"readBinary"); return m;
+ JS_AddModuleExport(ctx,m,"default"); JS_AddModuleExport(ctx,m,"readBinary"); JS_AddModuleExport(ctx,m,"decodeGbk"); return m;
 }
 __attribute__((visibility("default"))) void custom_init_jsapis(void){registerCModuleLoader("reader_native",module_load);}
