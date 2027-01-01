@@ -1,8 +1,8 @@
 {
-  "name": "HyperReader",
+  "name": "ReaderEX",
   "appid": "8026111800000011",
-  "version": "0.1.2",
-  "description": "HyperFile standalone X5 reader with fullscreen paging, swipe gestures, and GBK text support",
+  "version": "0.5.0",
+  "description": "Reader EX standalone X5 reader with bookshelf, full-screen paging, and GBK text support",
   "license": "GPL-3.0",
   "quickjs": {
     "version": "20200705",
