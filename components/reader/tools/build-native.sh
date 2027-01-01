@@ -8,6 +8,13 @@ if command -v zig >/dev/null 2>&1; then CC=(zig cc -target "$TRIPLE")
 elif python3 -c "import ziglang" >/dev/null 2>&1; then CC=(python3 -m ziglang cc -target "$TRIPLE")
 else echo "zig is required" >&2; exit 1; fi
 mkdir -p "$OUT_DIR"
+# Reader EX is a standalone AMR, so bundle the same filesystem JSAPI
+# modules that the main HyperApps application loads globally.
+MAIN_LIB_DIR="$ROOT/../../libs"
+for module in libjsapi_fs.so libjsapi_hyperfile_local_ops.so; do
+  [ -f "$MAIN_LIB_DIR/$module" ] || { echo "Missing required main-app JSAPI: $MAIN_LIB_DIR/$module" >&2; exit 1; }
+  cp "$MAIN_LIB_DIR/$module" "$OUT_DIR/$module"
+done
 "${CC[@]}" -shared -fPIC -O2 -g0 -fvisibility=hidden -I "$ROOT/native" "$ROOT/native/reader.c" -Wl,-soname,libjsapi_reader.so -o "$OUT"
 [ "$(readelf -h "$OUT" | awk '/Machine:/ {print $NF}')" = ARM ]
 readelf -A "$OUT" | grep -q 'Tag_ABI_VFP_args: VFP registers'
