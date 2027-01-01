@@ -46,11 +46,8 @@ jobs:
       - name: Build standalone HTTP daemon and controller (X7P / ARM64)
         run: bash tools/build-httpd.sh arm64
 
-      - name: Build unified filesystem JSAPI (X5 ARMv7HF)
+      - name: Build unified filesystem JSAPI (ARMv7HF and ARM64)
         run: npm run build:native:fs
-
-      - name: Build unified filesystem JSAPI (ARM64)
-        run: npm run build:native:fs:arm64
 
       - name: Build X5 native video player (ARMv7)
         run: npm run build:native:video
