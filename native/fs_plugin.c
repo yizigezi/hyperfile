@@ -3,6 +3,7 @@
  */
 #include "quickjs.h"
 #include <limits.h>
+#include <stdint.h>
 
 #include <dirent.h>
 #include <errno.h>
@@ -510,7 +511,7 @@ static JSValue fs_read_binary(JSContext* ctx, JSValueConst this_val, int argc, J
     if (!buffer) {
         JS_FreeCString(ctx, path);
         fclose(fp);
-        return make_rejected_promise(ctx, JS_ThrowOutOfMemory(ctx));
+        return JS_ThrowOutOfMemory(ctx);
     }
     size_t count = fread(buffer, 1, (size_t)size, fp);
     int failed = ferror(fp);
