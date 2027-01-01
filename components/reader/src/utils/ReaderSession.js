@@ -10,6 +10,7 @@ let settings = { fontSize: DEFAULT_SETTINGS.fontSize, lineHeight: DEFAULT_SETTIN
 const SETTINGS_DIR = '/userdisk/HyperApps_Root/config/org.coratech.readerex.haasui'
 const SETTINGS_FILE = SETTINGS_DIR + '/reader-settings.json'
 let settingsLoaded = false
+let settingsWriteQueue = Promise.resolve()
 
 export function setReaderTarget(path, name, book) {
   current = { path: path || '', name: name || '', book: book || null }
@@ -26,7 +27,15 @@ export function getReaderSettings() {
 export async function loadReaderSettings() {
   if (settingsLoaded) return getReaderSettings()
   try {
-    const raw = await withTimeout(fs.readFile(SETTINGS_FILE), 3000, '阅读设置读取')
+    let raw = ''
+    try {
+      raw = await withTimeout(fs.readFile(SETTINGS_FILE), 3000, '阅读设置读取')
+    } catch (currentError) {
+      const legacyPath = '/userdisk/HyperFile_Data/reader-settings.json'
+      raw = await withTimeout(fs.readFile(legacyPath), 3000, '旧阅读设置迁移')
+      await fs.mkdir(SETTINGS_DIR)
+      await fs.writeFile(SETTINGS_FILE, String(raw || '{}'))
+    }
     const saved = JSON.parse(String(raw || ''))
     if (Number.isFinite(Number(saved.fontSize))) settings.fontSize = Math.max(12, Math.min(32, Number(saved.fontSize)))
     if (Number.isFinite(Number(saved.lineHeight))) settings.lineHeight = Math.max(1.2, Math.min(2.2, Number(saved.lineHeight)))
@@ -44,8 +53,10 @@ export function setReaderSettings(patch) {
   if (patch && typeof patch.lineHeight === 'number') settings.lineHeight = Math.max(1.2, Math.min(2.2, patch.lineHeight))
   if (patch && (patch.swipeDirection === 'vertical' || patch.swipeDirection === 'horizontal')) settings.swipeDirection = patch.swipeDirection
   if (patch && (patch.textEncoding === 'auto' || patch.textEncoding === 'utf8' || patch.textEncoding === 'gbk')) settings.textEncoding = patch.textEncoding
+  settingsLoaded = true
   const snapshot = getReaderSettings()
-  fs.mkdir(SETTINGS_DIR)
+  settingsWriteQueue = settingsWriteQueue
+    .then(() => fs.mkdir(SETTINGS_DIR))
     .then(() => fs.writeFile(SETTINGS_FILE, JSON.stringify(snapshot)))
     .catch(e => console.log('[HyperFile Reader] 保存阅读设置失败:', e))
   return snapshot
