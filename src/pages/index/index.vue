@@ -1094,7 +1094,7 @@ export default {
         this.refreshLocal()
         return
       }
-      if (this.textExtensions[entry.extension]) this.selectOpenWith('read')
+      if (this.readerExInstalled && (entry.extension === 'TXT' || entry.extension === 'EPUB' || entry.extension === 'UMD')) this.selectOpenWith('read')
       else if (this.imageExtensions[entry.extension]) this.selectOpenWith('image')
       else if (this.videoExtensions[entry.extension]) this.selectOpenWith('video')
       else if (entry.extension === 'AMR') this.selectOpenWith('amr')
