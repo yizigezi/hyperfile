@@ -109,7 +109,7 @@
               </div>
               <div v-if="!selectedEntry.isDirectory && textExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('read')">
                 <image class="file-open-icon" src="/assets/icons/menu_book.png" />
-                <text class="file-open-label">文本阅读器</text>
+                <text class="file-open-label">阅读</text>
               </div>
               <div v-if="!selectedEntry.isDirectory && imageExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('image')">
                 <image class="file-open-icon" src="/assets/icons/image.png" />
@@ -117,7 +117,7 @@
               </div>
               <div v-if="!selectedEntry.isDirectory && videoExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('standalone-video')">
                 <image class="file-open-icon" src="/assets/icons/apps.png" />
-                <text class="file-open-label">独立播放器（测试）</text>
+                <text class="file-open-label">播放视频</text>
               </div>
               <div v-if="!selectedEntry.isDirectory && selectedEntry.extension === 'AMR'" class="file-open-row" @click="selectOpenWith('amr')">
                 <image class="file-open-icon" src="/assets/icons/package.png" />
@@ -161,7 +161,7 @@
                 <div class="file-operation-button file-operation-button-danger" @click="OpenDelete">
                   <text class="file-operation-danger-label">删除</text>
                 </div>
-                <div class="file-operation-button" v-if="!selectedEntry.isDirectory && (selectedEntry.extension === 'TXT' || selectedEntry.extension === 'EPUB' || selectedEntry.extension === 'UMD')" @click="AddToShelf">
+                <div class="file-operation-button" v-if="!selectedEntry.isDirectory && readerExInstalled && (selectedEntry.extension === 'TXT' || selectedEntry.extension === 'EPUB' || selectedEntry.extension === 'UMD')" @click="AddToShelf">
                   <text class="file-operation-label">加入书架</text>
                 </div>
               </div>
@@ -802,12 +802,12 @@ export default {
       appEntries: [
         { name: '桌面', icon: '/assets/icons/apps.png', action: 'desktop' },
         { name: 'Wi-Fi 共享', icon: '/assets/icons/wifi.png', action: 'share' },
-        { name: 'Readex 书架', icon: '/assets/icons/menu_book.png', action: 'shelf' },
-        { name: '独立阅读器', icon: '/assets/icons/menu_book.png', action: 'standalone-reader' },
         { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' },
         { name: 'Apps Gallery', icon: '/assets/icons/package.png', action: 'app-store' }
       ],
       installedApps: [],
+      readerExInstalled: false,
+      videoPlayerInstalled: false,
       selectedManagedApp: null,
       appManagerDetailTab: 'start',
       appsLoading: false,
@@ -930,6 +930,7 @@ export default {
         await fs.mkdir('/userdisk/HyperApps_Root/config')
         await fs.mkdir('/userdisk/HyperApps_Root/storage')
         await fs.mkdir('/userdisk/HyperApps_Root/temp')
+        await this.refreshInstalledComponents()
         if (!this.firstLaunchResolved) {
           let completed = false
           try {
@@ -1116,7 +1117,7 @@ export default {
       if (app.action === 'desktop') $falcon.navTo('desktop')
       else if (app.action === 'share') this.switchPage('share')
       else if (app.action === 'shelf') this.OpenShelf()
-      else if (app.action === 'standalone-reader') $falcon.navTo('falcon://8026111800000011/shelf')
+      else if (app.action === 'reader-ex') $falcon.navTo('falcon://8026111800000011/shelf')
       else if (app.action === 'app-manager') this.switchPage('app-manager')
       else if (app.action === 'component-manager') this.switchPage('component-manager')
       else if (app.action === 'app-store') this.switchPage('app-store')
@@ -1158,6 +1159,31 @@ export default {
       }
       this.selectedManagedApp = app
       this.appManagerDetailTab = 'start'
+    },
+    async refreshInstalledComponents() {
+      try {
+        const native = await import('hyperfile_local_ops').then(m => m.default || m)
+        const result = await native.listApps()
+        const apps = result && Array.isArray(result.apps) ? result.apps : []
+        this.installedApps = apps
+        this.readerExInstalled = apps.some(app => String(app.appid || app.appId || '') === '8026111800000011')
+        this.videoPlayerInstalled = apps.some(app => String(app.appid || app.appId || '') === '8026111800000010')
+        const entries = [
+          { name: '桌面', icon: '/assets/icons/apps.png', action: 'desktop' },
+          { name: 'Wi-Fi 共享', icon: '/assets/icons/wifi.png', action: 'share' }
+        ]
+        if (this.readerExInstalled) entries.push({ name: 'Reader EX', icon: '/assets/icons/menu_book.png', action: 'reader-ex' })
+        entries.push(
+          { name: '应用管理', icon: '/assets/icons/package.png', action: 'app-manager' },
+          { name: 'Apps Gallery', icon: '/assets/icons/package.png', action: 'app-store' }
+        )
+        this.appEntries = entries
+      } catch (e) {
+        this.readerExInstalled = false
+        this.videoPlayerInstalled = false
+        this.appEntries = this.appEntries.filter(app => app.action !== 'reader-ex')
+        console.log('[HyperApps] 检测已安装组件失败:', e)
+      }
     },
     async refreshApps() {
       this.appsLoading = true
@@ -1919,18 +1945,15 @@ export default {
     async AddToShelf() {
       const entry = this.selectedEntry
       this.showFileActions = false
-      if (!entry || this.paginationLoading) return
-      this.paginationLoading = true
-      try {
-        await new Promise(resolve => this.$page.setTimeout(resolve, 16))
-        await loadReaderSettings()
-        const book = await addBook(entry.path, entry.name, getReaderSettings())
-        this.showToast('已加入书架并保存原件：共 ' + book.pageCount + ' 页')
-      } catch (e) {
-        this.showToast('加入书架失败：' + (e && e.message ? e.message : e))
-      } finally {
-        this.paginationLoading = false
+      if (!entry || !entry.path) return
+      if (!this.readerExInstalled) {
+        this.showToast('请先安装 Reader EX')
+        return
       }
+      $falcon.navTo('falcon://8026111800000011/add-book', {
+        path: entry.path,
+        name: entry.name
+      })
     },
     async SetAsDesktopWallpaper() {
       const entry = this.selectedEntry
