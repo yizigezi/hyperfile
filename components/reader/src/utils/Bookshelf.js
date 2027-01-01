@@ -1,7 +1,7 @@
 /**
  * Bookshelf —— 书架存储（纯前端 JS + fs 门面）。
  *
- * 目录布局（/userdisk/HyperFile_Data/bookshelf/）：
+ * 目录布局（HyperApps_Root/storage/org.coratech.readerex.haasui/bookshelf/）：
  *   shelf.json        书籍清单（含元数据、章节目录、阅读进度）
  *   <id>/original.txt 加入书架时保存的原件
  *   <id>/chunk-0.json 每 10 页一个分页缓存 {start, pages: [...]}
@@ -14,7 +14,7 @@ import { fs, copyPath } from './FileSystem/FileSystem.js'
 import { buildPages, buildPagesNative } from './JsPagination.js'
 import { parseBookFile } from './BookFormats.js'
 
-const SHELF_DIR = '/userdisk/HyperFile_Data/bookshelf'
+const SHELF_DIR = '/userdisk/HyperApps_Root/storage/org.coratech.readerex.haasui/bookshelf'
 const SHELF_FILE = SHELF_DIR + '/shelf.json'
 // 旧版书架位置（master 及更早）；首次读取时一次性迁移。
 const LEGACY_SHELF_DIR = '/userdisk/HyperFile/bookshelf'
@@ -199,12 +199,13 @@ export async function addBook(filePath, name, settings, sourcePath) {
   const originalPath = originalFile(id)
   const entry = {
     id: id,
-    name: String(parsed.title || name || filePath.split('/').pop() || '未命名'),
+    name: String(name || parsed.title || filePath.split('/').pop() || '未命名'),
     format: /\.(epub|umd)$/i.test(String(sourcePath || filePath)) ? String(sourcePath || filePath).split('.').pop().toUpperCase() : (parsed.format || 'TXT'),
     path: originalPath,
     sourcePath: sourcePath || filePath,
-    fontSize: settings.fontSize,
-    lineHeight: settings.lineHeight,
+    fontSize: settings && settings.fontSize || 17,
+    lineHeight: settings && settings.lineHeight || 1.55,
+    textEncoding: settings && settings.textEncoding || 'auto',
     pageCount: result.pages.length,
     chunkCount: Math.ceil(result.pages.length / CHUNK_PAGES),
     chapters: result.chapters,
