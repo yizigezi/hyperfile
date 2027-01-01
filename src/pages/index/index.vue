@@ -45,15 +45,6 @@
       <div class="icon-btn gap-left" v-if="page === 'app-manager'" @click="openAppInstall">
         <image class="material-icon" src="/assets/icons/add.png" />
       </div>
-      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="switchPage('apps')">
-        <image class="material-icon" src="/assets/icons/arrow_back.png" />
-      </div>
-      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="refreshComponents">
-        <image class="material-icon" src="/assets/icons/refresh.png" />
-      </div>
-      <div class="icon-btn gap-left" v-if="page === 'component-manager'" @click="$falcon.navTo('component-settings')">
-        <image class="material-icon" src="/assets/icons/settings.png" />
-      </div>
       <div class="icon-btn gap-left" v-if="page === 'app-store'" @click="switchPage('apps')">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
@@ -1166,7 +1157,7 @@ export default {
     async runComponentScript(script, timeoutMs) {
       const dir = '/userdisk/HyperFile_Data/components'
       await fs.mkdir(dir)
-      const scriptPath = dir + '/component-manager-task.sh'
+      const scriptPath = dir + '/apps-gallery-task.sh'
       await fs.writeFile(scriptPath, script)
       const native = await import('hyperfile_local_ops').then(m => m.default || m)
       const task = await native.runScript(scriptPath)
