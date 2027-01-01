@@ -576,10 +576,10 @@ export default {
 .reader-page-text { width:100%; height:100%; }
 .reader-scroll-area { width:100%; height:100%; }
 .reader-scroll-text { width:100%; }
-.reader-panel { width:500px; padding:10px; margin:0; }
-.reader-panel-header { height:36px; }
-.reader-setting-row { height:42px; }
-.reader-stepper-btn { width:58px; height:34px; border-radius:17px; }
+.reader-layout .reader-panel { width:500px; padding:10px; margin:0; }
+.reader-layout .reader-panel-header { height:36px; }
+.reader-layout .reader-setting-row { height:42px; }
+.reader-layout .reader-stepper-btn { width:58px; height:34px; border-radius:17px; }
 .reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
 .reader-panel-mask { position:absolute; left:0; right:0; top:0; bottom:0; background-color:rgba(0,0,0,0.55); align-items:center; justify-content:center; }
 .toc-panel { width:720px; height:224px; max-height:224px; padding:12px; background-color:#202124; flex-direction:column; }
