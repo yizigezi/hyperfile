@@ -69,6 +69,9 @@ const fs = {
     readFile(path) {
         return getFs().then(impl => impl.readFile(path));
     },
+    readBinary(path) {
+        return getFs().then(impl => impl.readBinary(path));
+    },
     writeFile(path, data) {
         return getFs().then(impl => impl.writeFile(path, data));
     },
