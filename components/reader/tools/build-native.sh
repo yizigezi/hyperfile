@@ -9,7 +9,7 @@ elif python3 -c "import ziglang" >/dev/null 2>&1; then CC=(python3 -m ziglang cc
 else echo "zig is required" >&2; exit 1; fi
 mkdir -p "$OUT_DIR"
 MAIN_ROOT="$ROOT/../.."
-bash "$MAIN_ROOT/tools/build-fs-plugin.sh"
+bash "$MAIN_ROOT/tools/build-fs-plugin.sh" armv7
 MAIN_LIB_DIR="$MAIN_ROOT/libs"
 # Reader EX still bundles the non-filesystem native adapter for pagination and app services.
 for module in libjsapi_fs.so libjsapi_hyperfile_local_ops.so; do
