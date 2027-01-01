@@ -1463,7 +1463,7 @@ export default {
           if (manifestArchitecture.indexOf('armv7hf') < 0) mismatches.push('架构：清单=' + JSON.stringify(manifest.architecture || null) + '，需要包含 armv7hf')
           if (!/^[a-f0-9]{40}$/.test(manifestCommit) || manifestCommit !== String(app.sourceCommit || '').toLowerCase()) mismatches.push('提交号：清单=' + (manifestCommit || '缺失') + '，预期=' + String(app.sourceCommit || '缺失'))
           if (manifestAsset !== app.packageName) mismatches.push('安装包：清单=' + manifestAsset + '，预期=' + app.packageName)
-          if (mismatches.length) throw new Error('组件清单校验失败：\\n' + mismatches.join('；\\n'))
+          if (mismatches.length) throw new Error('组件清单校验失败：\n' + mismatches.join('；\n'))
           await updateNotification(noticeId, { message: '正在下载组件安装包…', progress: 48 })
           await this.appStoreFetchFile(app.packageUrl, localPath, 180)
           await updateNotification(noticeId, { message: '正在校验组件 SHA256…', progress: 65 })
