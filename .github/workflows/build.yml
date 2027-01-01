@@ -95,6 +95,12 @@ jobs:
             PRERELEASE_FLAG="--prerelease"
           fi
           export CHANNEL
+          if [ "$CHANNEL" = "dev" ]; then
+            RELEASE_NOTES="$(cat .github/NIGHTLY_CHANGELOG.md)"
+          else
+            RELEASE_NOTES="Rolling stable channel build for HyperApps. Commit: $GITHUB_SHA"
+          fi
+          export RELEASE_NOTES
           AMR_FILE="$(find . -maxdepth 1 -type f -name '*.amr' -print -quit)"
           test -n "$AMR_FILE"
           cp "$AMR_FILE" HyperFile.amr
@@ -110,7 +116,10 @@ jobs:
             commit: process.env.GITHUB_SHA,
             branch: process.env.GITHUB_REF_NAME,
             builtAt: new Date().toISOString(),
-            asset: 'HyperFile.amr'
+            asset: 'HyperFile.amr',
+            changelog: process.env.CHANNEL === 'dev'
+              ? fs.readFileSync('.github/NIGHTLY_CHANGELOG.md', 'utf8').split(/\\r?\\n/).map(line => line.replace(/^\\s*\\d+[.)、]\\s*/, '').trim()).filter(Boolean)
+              : []
           }
           fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
           NODE
@@ -163,13 +172,13 @@ jobs:
           if [ "$release_found" -eq 1 ]; then
             echo "Updating existing rolling release $TAG."
             retry gh release edit "$TAG" --title "$TAG" \
-              --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA" $PRERELEASE_FLAG
+              --notes "$RELEASE_NOTES" $PRERELEASE_FLAG
             retry gh release upload "$TAG" HyperFile.amr release-manifest.json SHA256SUMS --clobber
           else
             echo "Creating rolling release $TAG."
             if ! retry gh release create "$TAG" HyperFile.amr release-manifest.json SHA256SUMS \
               --target "$GITHUB_SHA" $PRERELEASE_FLAG --title "$TAG" \
-              --notes "Rolling $CHANNEL channel build for HyperApps. Commit: $GITHUB_SHA"; then
+              --notes "$RELEASE_NOTES"; then
               # A create request may succeed server-side while its response fails.
               # Confirm whether the release now exists before deciding the job failed.
               echo "Release creation did not return success; checking whether GitHub created it."
