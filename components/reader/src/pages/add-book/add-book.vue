@@ -16,7 +16,9 @@
             <text class="add-book-source-label">文件来源</text>
             <text class="add-book-source-name">{{ sourceName }}</text>
           </div>
-          <input class="add-book-name-input" :value="bookName" @input="onNameInput" placeholder="输入书名" />
+          <div class="add-book-name-input" @click="EditBookName">
+            <text :class="bookName ? 'add-book-name-value' : 'add-book-name-placeholder'">{{ bookName || '点击输入书名' }}</text>
+          </div>
         </div>
         <div class="add-book-feature-card add-book-layout-card">
           <text class="section-heading">阅读排版</text>
@@ -54,11 +56,12 @@
   </div>
 </template><script>
 import { addBook } from '../../utils/Bookshelf.js'
+import { beginTextEdit } from '../../utils/FalconTextInput.js'
 import { getReaderSettings, loadReaderSettings } from '../../utils/ReaderSession.js'
 export default {
   name: 'add-book',
   data() {
-    return { sourcePath: '', sourceName: '', bookName: '', draft: { fontSize: 17, lineHeight: 1.55, textEncoding: 'auto' }, busy: false, toast: '' }
+    return { sourcePath: '', sourceName: '', bookName: '', bookNameInputSession: null, bookNameInputGeneration: 0, bookNameInputPending: false, draft: { fontSize: 17, lineHeight: 1.55, textEncoding: 'auto' }, busy: false, toast: '' }
   },
   computed: {
     encodingLabel() { return this.draft.textEncoding === 'gbk' ? 'GBK' : (this.draft.textEncoding === 'utf8' ? 'UTF-8' : '自动') }
@@ -73,12 +76,43 @@ export default {
     if (!this.sourcePath) this.showToast('未收到书籍文件路径')
   },
   methods: {
-    onNameInput(value) { this.bookName = String(value && value.detail ? value.detail.value : value || '') },
+    async EditBookName() {
+      if (this.bookNameInputPending || this.busy) return
+      const generation = ++this.bookNameInputGeneration
+      this.bookNameInputPending = true
+      try {
+        const session = await beginTextEdit({
+          text: this.bookName,
+          placeholder: '输入书籍名称',
+          maxlength: 128,
+          autofocus: true,
+          showCursor: true,
+          cursorColor: '#6750A4',
+          cursorSize: 24,
+          multiLinesEditVisible: false,
+          enterButtonText: '完成'
+        }, (value, error) => {
+          if (generation !== this.bookNameInputGeneration) return
+          this.bookNameInputPending = false
+          this.bookNameInputSession = null
+          if (error) this.showToast('输入法返回失败：' + error.message)
+          else if (typeof value === 'string') this.bookName = value
+        })
+        if (generation !== this.bookNameInputGeneration || !this.bookNameInputPending) session.close()
+        else this.bookNameInputSession = session
+      } catch (e) {
+        if (generation === this.bookNameInputGeneration) {
+          this.bookNameInputPending = false
+          this.bookNameInputSession = null
+          this.showToast('无法打开输入法：' + (e && e.message ? e.message : e))
+        }
+      }
+    },
     changeFont(delta) { const n = this.draft.fontSize + delta; if (n >= 12 && n <= 32) this.draft.fontSize = n },
     changeLine(delta) { const n = Math.round((this.draft.lineHeight + delta) * 100) / 100; if (n >= 1.2 && n <= 2.2) this.draft.lineHeight = n },
     cycleEncoding() { this.draft.textEncoding = this.draft.textEncoding === 'auto' ? 'utf8' : (this.draft.textEncoding === 'utf8' ? 'gbk' : 'auto') },
     async submit() {
-      if (this.busy || !this.sourcePath) return
+      if (this.busy || this.bookNameInputPending || !this.sourcePath) return
       if (!String(this.bookName || '').trim()) { this.showToast('书名不能为空'); return }
       this.busy = true
       try {
