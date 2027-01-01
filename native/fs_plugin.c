@@ -457,7 +457,7 @@ static JSValue js_copy_path(JSContext *ctx, JSValueConst this_val,
     saved = errno;
     JS_FreeCString(ctx, source);
     JS_FreeCString(ctx, destination);
-    if (result != 0) return make_rejected_promise(ctx, make_error_code(ctx, "copyPath", source, saved));
+    if (result != 0) return make_rejected_promise(ctx, make_error_code(ctx, "copyPath", NULL, saved));
     return make_resolved_promise(ctx, JS_UNDEFINED);
 }
 
@@ -477,10 +477,54 @@ static JSValue js_rename_path(JSContext *ctx, JSValueConst this_val,
     saved = errno;
     JS_FreeCString(ctx, source);
     JS_FreeCString(ctx, destination);
-    if (result != 0) return make_rejected_promise(ctx, make_error_code(ctx, "renamePath", source, saved));
+    if (result != 0) return make_rejected_promise(ctx, make_error_code(ctx, "renamePath", NULL, saved));
     return make_resolved_promise(ctx, JS_UNDEFINED);
 }
 
+
+static JSValue fs_read_binary(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv)
+{
+    (void)this_val;
+    (void)argc;
+    const char* path = JS_ToCString(ctx, argv[0]);
+    if (!path) return JS_EXCEPTION;
+    FILE* fp = fopen(path, "rb");
+    if (!fp) {
+        JSValue error = make_error(ctx, "readBinary", path);
+        JS_FreeCString(ctx, path);
+        return make_rejected_promise(ctx, error);
+    }
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        JSValue error = make_error(ctx, "readBinary", path);
+        fclose(fp);
+        JS_FreeCString(ctx, path);
+        return make_rejected_promise(ctx, error);
+    }
+    long size = ftell(fp);
+    if (size < 0 || (unsigned long)size > 64UL * 1024UL * 1024UL || fseek(fp, 0, SEEK_SET) != 0) {
+        JS_FreeCString(ctx, path);
+        fclose(fp);
+        return make_rejected_promise(ctx, JS_NewError(ctx));
+    }
+    uint8_t* buffer = (uint8_t*)malloc(size ? (size_t)size : 1);
+    if (!buffer) {
+        JS_FreeCString(ctx, path);
+        fclose(fp);
+        return make_rejected_promise(ctx, JS_ThrowOutOfMemory(ctx));
+    }
+    size_t count = fread(buffer, 1, (size_t)size, fp);
+    int failed = ferror(fp);
+    int saved = errno ? errno : EIO;
+    fclose(fp);
+    JS_FreeCString(ctx, path);
+    if (failed || count != (size_t)size) {
+        free(buffer);
+        return make_rejected_promise(ctx, make_error_code(ctx, "readBinary", NULL, saved));
+    }
+    JSValue result = JS_NewArrayBufferCopy(ctx, buffer, count);
+    free(buffer);
+    return make_resolved_promise(ctx, result);
+}
 
 static int fs_module_init(JSContext* ctx, JSModuleDef* m)
 {
@@ -493,6 +537,7 @@ static int fs_module_init(JSContext* ctx, JSModuleDef* m)
     JS_SetPropertyStr(ctx, fs, "rm", JS_NewCFunction(ctx, fs_rm, "rm", 1));
     JS_SetPropertyStr(ctx, fs, "unlink", JS_NewCFunction(ctx, fs_unlink, "unlink", 1));
     JS_SetPropertyStr(ctx, fs, "readFile", JS_NewCFunction(ctx, fs_read_file, "readFile", 1));
+    JS_SetPropertyStr(ctx, fs, "readBinary", JS_NewCFunction(ctx, fs_read_binary, "readBinary", 1));
     JS_SetPropertyStr(ctx, fs, "writeFile", JS_NewCFunction(ctx, fs_write_file, "writeFile", 2));
     JS_SetPropertyStr(ctx, fs, "copyPath", JS_NewCFunction(ctx, js_copy_path, "copyPath", 2));
     JS_SetPropertyStr(ctx, fs, "renamePath", JS_NewCFunction(ctx, js_rename_path, "renamePath", 2));
