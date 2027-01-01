@@ -8,31 +8,31 @@
 -->
 <template>
   <div class="reader-page reader-layout">
-    <div class="reader-layout-back"><div class="reader-layout-back-content">
+    <div class="reader-layout-back" v-if="controlsVisible"><div class="reader-layout-back-content">
       <div class="rail-button back-button" @click="goBack">
         <image class="material-icon" src="/assets/icons/arrow_back.png" />
       </div>
     </div></div>
-    <div class="reader-layout-left"><scroller class="reader-layout-left-scroll" scroll-y="true" show-scrollbar="false"><div class="reader-layout-left-content"><div class="reader-layout-left-items">
+    <div class="reader-layout-left" v-if="controlsVisible"><scroller class="reader-layout-left-scroll" scroll-y="true" show-scrollbar="false"><div class="reader-layout-left-content"><div class="reader-layout-left-items">
       <div class="rail-button rail-button-accent" v-if="mode === 'paged' && chapters.length > 0" @click="toggleToc">
         <image class="material-icon" src="/assets/icons/description.png" />
       </div>
       <text class="rail-progress" v-if="mode === 'paged'">{{ progressLabel }}</text>
     </div></div></scroller></div>
-    <div class="reader-layout-center">
+    <div class="reader-layout-center" @click="onReaderTap" @touchstart="onTouchStart" @touchend="onTouchEnd">
       <text v-if="mode === 'paged'" class="reader-page-text" :style="textStyle">{{ pageText }}</text>
       <scroller v-else class="reader-scroll-area" scroll-y="true" show-scrollbar="false">
         <text class="reader-scroll-text" :style="textStyle">{{ rawText }}</text>
       </scroller>
     </div>
-    <div class="reader-layout-right"><scroller class="reader-layout-right-scroll" scroll-y="true" show-scrollbar="false"><div class="reader-layout-right-content">
+    <div class="reader-layout-right" v-if="controlsVisible"><scroller class="reader-layout-right-scroll" scroll-y="true" show-scrollbar="false"><div class="reader-layout-right-content">
       <div class="rail-button" v-if="mode === 'paged'" @click="previousPage">
         <image class="material-icon" src="/assets/icons/chevron_left.png" />
       </div>
       <div class="rail-button" v-if="mode === 'paged'" @click="nextPage">
         <image class="material-icon" src="/assets/icons/chevron_right.png" />
       </div>
-      <div class="rail-button" v-if="!book" @click="toggleSettings">
+      <div class="rail-button" @click="toggleSettings">
         <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
     </div></scroller></div>
@@ -99,6 +99,14 @@
             </div>
           </div>
         </div>
+        <div class="reader-setting-row" :style="{flexDirection: 'row'}">
+          <text class="reader-setting-label">翻页方向</text>
+          <div class="reader-stepper" :style="{flexDirection: 'row'}">
+            <div class="reader-stepper-btn" @click="changeSwipeDirection">
+              <text class="reader-stepper-value">{{ settings.swipeDirection === 'vertical' ? '上下' : '左右' }}</text>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -158,8 +166,8 @@ function decodeText(value) {
 }
 
 // readex-nt 阅读页几何（800 × 254 横屏）
-const TEXT_WIDTH = 624
-const TEXT_HEIGHT = 230
+const TEXT_WIDTH = 800
+const TEXT_HEIGHT = 254
 const PAGED_MAX_CHARS = 8000000 // 超大文本降级为滚动，避免一次分页卡死
 const DATA_DIR = '/userdisk/HyperFile_Data'
 const HISTORY_FILE = DATA_DIR + '/reader-history.json'
@@ -184,7 +192,10 @@ export default {
       chunkPages: [],
       chunkIndex: -1,
       busy: false,
-      busyMessage: ''
+      busyMessage: '',
+      controlsVisible: false,
+      swipeStartX: 0,
+      swipeStartY: 0
     }
   },
   created() {
@@ -240,6 +251,57 @@ export default {
     onHide() {
       this.saveProgress()
     },
+    onReaderTap() {
+      if (this.tocVisible || this.settingsVisible) return
+      if (this.controlsVisible) this.hideControls()
+      else this.showControls()
+    },
+    showControls() {
+      this.controlsVisible = true
+      const token = (this._controlsToken || 0) + 1
+      this._controlsToken = token
+      this.$page.setTimeout(() => {
+        if (this._controlsToken === token && !this.tocVisible && !this.settingsVisible) this.controlsVisible = false
+      }, 3200)
+    },
+    hideControls() {
+      this._controlsToken = (this._controlsToken || 0) + 1
+      this.controlsVisible = false
+    },
+    touchPoint(event) {
+      const list = event && (event.changedTouches || event.touches)
+      const point = list && list.length ? list[0] : event
+      if (!point) return { x: 0, y: 0 }
+      return {
+        x: Number(point.pageX !== undefined ? point.pageX : (point.clientX !== undefined ? point.clientX : point.x)) || 0,
+        y: Number(point.pageY !== undefined ? point.pageY : (point.clientY !== undefined ? point.clientY : point.y)) || 0
+      }
+    },
+    onTouchStart(event) {
+      const point = this.touchPoint(event)
+      this.swipeStartX = point.x
+      this.swipeStartY = point.y
+    },
+    onTouchEnd(event) {
+      const point = this.touchPoint(event)
+      const dx = point.x - this.swipeStartX
+      const dy = point.y - this.swipeStartY
+      const direction = this.settings.swipeDirection || 'horizontal'
+      const delta = direction === 'vertical' ? dy : dx
+      if (Math.abs(delta) >= 36 && Math.abs(delta) >= (direction === 'vertical' ? Math.abs(dx) : Math.abs(dy)) * 1.15) {
+        if (this.mode === 'paged') {
+          if (delta < 0) this.nextPage()
+          else this.previousPage()
+        }
+      }
+      if (!this.controlsVisible) this.showControls()
+    },
+    changeSwipeDirection() {
+      const direction = this.settings.swipeDirection === 'vertical' ? 'horizontal' : 'vertical'
+      this.settings.swipeDirection = direction
+      setReaderSettings({ swipeDirection: direction })
+      this.showControls()
+    },
     async loadTarget() {
       if (this._loadingTarget) return
       this._loadingTarget = true
@@ -274,7 +336,7 @@ export default {
     async openBook(book) {
       this.book = book
       this.mode = 'paged'
-      this.settings = { fontSize: book.fontSize, lineHeight: book.lineHeight }
+      this.settings = Object.assign(getReaderSettings(), { fontSize: book.fontSize, lineHeight: book.lineHeight })
       this.chapters = book.chapters || []
       this.currentPage = Math.min(Math.max(0, book.progress || 0), Math.max(0, book.pageCount - 1))
       this.chunkIndex = -1
@@ -478,16 +540,19 @@ export default {
 <style lang="less">
 
 .reader-layout { width:100%; height:100%; position:relative; flex-direction:row; }
-.reader-layout-back { position:absolute; left:0; top:8px; width:68px; height:52px; align-items:center; justify-content:center; z-index:20; }
+.reader-layout-back { position:absolute; left:0; top:8px; width:68px; height:52px; align-items:center; justify-content:center; z-index:30; }
 .reader-layout-back-content { width:68px; height:52px; flex-direction:row; align-items:center; justify-content:center; }
-.reader-layout-left { width:68px; height:100%; flex-shrink:0; flex-direction:column; padding-top:64px; }
+.reader-layout-left { position:absolute; left:0; top:0; width:68px; height:100%; flex-direction:column; padding-top:64px; z-index:20; background-color:rgba(20,20,20,0.72); }
 .reader-layout-left-scroll { width:68px; height:0; flex:1; }
 .reader-layout-left-content { width:68px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
 .reader-layout-left-items { width:52px; align-self:center; flex-direction:column; align-items:center; justify-content:center; }
-.reader-layout-center { width:0; min-width:0; height:100%; flex:1; flex-direction:column; }
-.reader-layout-right { width:76px; height:100%; flex-shrink:0; flex-direction:column; }
+.reader-layout-center { position:absolute; left:0; right:0; top:0; bottom:0; width:100%; height:100%; padding:12px 18px; flex-direction:column; z-index:1; }
+.reader-layout-right { position:absolute; right:0; top:0; width:76px; height:100%; flex-direction:column; z-index:20; background-color:rgba(20,20,20,0.72); }
 .reader-layout-right-scroll { width:76px; height:0; flex:1; }
 .reader-layout-right-content { width:76px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
+.reader-page-text { width:100%; height:100%; }
+.reader-scroll-area { width:100%; height:100%; }
+.reader-scroll-text { width:100%; }
 .reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
 .reader-panel-mask { position:absolute; left:0; right:0; top:0; bottom:0; background-color:rgba(0,0,0,0.55); align-items:center; justify-content:center; }
 .toc-panel { width:720px; height:224px; max-height:224px; padding:12px; background-color:#202124; flex-direction:column; }
