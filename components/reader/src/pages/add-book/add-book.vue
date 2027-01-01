@@ -175,8 +175,12 @@ export default {
   color:@on-surface;
   background-color:@surface-container-high;
   border-radius:12px;
+  align-items:center;
+  justify-content:center;
   font-size:15px;
 }
+.add-book-name-value { color:@on-surface; font-size:15px; }
+.add-book-name-placeholder { color:@on-surface-variant; font-size:15px; }
 .add-book-setting-block {
   width:100%;
   flex:1;
