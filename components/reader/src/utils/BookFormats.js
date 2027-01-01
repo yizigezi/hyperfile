@@ -79,14 +79,14 @@ function isValidUtf8(bytes) {
   return true
 }
 
-async function decodePlainText(bytes, originalBuffer) {
+async function decodePlainText(bytes, originalBuffer, encoding) {
   if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
     return decodeUtf8(bytes.subarray(3))
   }
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
     return decodeUtf16LE(bytes.subarray(2))
   }
-  if (isValidUtf8(bytes)) return decodeUtf8(bytes)
+  if (encoding !== 'gbk' && (encoding === 'utf8' || isValidUtf8(bytes))) return decodeUtf8(bytes)
   const native = await import('reader_native').then(m => m.default || m)
   if (!native || typeof native.decodeGbk !== 'function') {
     throw new Error('文本不是有效 UTF-8，且当前原生模块不支持 GBK 解码，请更新阅读器组件')
@@ -490,12 +490,12 @@ function parseUmd(bytes) {
   return { text: decoded, title: metadata[2] || '', format: 'UMD', chapters: chapterTitles }
 }
 
-export async function parseBookFile(path) {
+export async function parseBookFile(path, options) {
   const ext = String(path || '').split('.').pop().toLowerCase()
   if (ext !== 'epub' && ext !== 'umd') {
     const value = await readBookSource(path)
     const bytes = bytesOf(value)
-    const text = await decodePlainText(bytes, value)
+    const text = await decodePlainText(bytes, value, options && options.encoding)
     return { text, title: '', format: 'TXT', chapters: [] }
   }
   if (ext === 'epub') {
