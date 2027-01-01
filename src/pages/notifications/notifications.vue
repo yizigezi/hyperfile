@@ -19,7 +19,7 @@
         </div>
         <div class="notification-footer">
           <text class="notification-percent">{{ item.status === 'active' ? (item.progress >= 0 ? item.progress + '%' : '进行中') : (item.status === 'failed' ? '失败' : '完成') }}</text>
-          <text class="notification-remove" @click="remove(item.id)">移除</text>
+          <div class="notification-remove-hitbox" @click="remove(item.id)"><text class="notification-remove">移除通知</text></div>
         </div>
       </div>
     </scroller>
@@ -45,14 +45,15 @@ export default {
 </script>
 <style lang="less">
 @import '../../styles/material.less';
-.notification-list { flex:1; padding:12px 16px; }
-.notification-card { margin-bottom:10px; padding:12px 14px; border-radius:12px; background-color:@surface-container; }
+.notification-list { flex:1; padding:14px 16px; }
+.notification-card { margin-bottom:12px; padding:16px; border-radius:14px; background-color:@surface-container; }
 .notification-heading,.notification-footer { flex-direction:row; align-items:center; }
-.notification-title { flex:1; color:@on-surface; font-size:14px; font-weight:bold; }
-.notification-state,.notification-percent { color:@on-surface-variant; font-size:11px; }
-.notification-message { margin-top:6px; color:@on-surface-variant; font-size:12px; }
-.notification-track { height:6px; margin-top:10px; overflow:hidden; border-radius:3px; background-color:@surface-container-highest; }
-.notification-fill { height:6px; border-radius:3px; background-color:@primary; }
-.notification-footer { margin-top:8px; justify-content:space-between; }
-.notification-remove { color:@primary; font-size:11px; }
+.notification-title { flex:1; color:@on-surface; font-size:18px; font-weight:bold; line-height:25px; }
+.notification-state,.notification-percent { color:@on-surface-variant; font-size:14px; }
+.notification-message { margin-top:9px; color:@on-surface; font-size:16px; line-height:23px; }
+.notification-track { height:8px; margin-top:12px; overflow:hidden; border-radius:4px; background-color:@surface-container-highest; }
+.notification-fill { height:8px; border-radius:4px; background-color:@primary; }
+.notification-footer { margin-top:10px; justify-content:space-between; align-items:center; }
+.notification-remove-hitbox { min-width:84px; min-height:40px; padding:0 12px; justify-content:center; align-items:center; border-radius:9px; background-color:@surface-container-highest; }
+.notification-remove { color:@primary; font-size:15px; font-weight:bold; }
 </style>
