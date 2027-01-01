@@ -1451,12 +1451,19 @@ export default {
           await this.appStoreFetchFile(app.checksumUrl, checksumPath, 90)
           const manifest = JSON.parse(String(await fs.readFile(manifestPath) || '{}'))
           const expectedChannel = this.appStoreChannel === 'dev' ? 'dev' : 'stable'
-          if (manifest.id !== app.componentId || String(manifest.appId) !== app.appid ||
-              manifest.channel !== expectedChannel ||
-              !Array.isArray(manifest.platform) || manifest.platform.indexOf('youdao-x5') < 0 ||
-              !Array.isArray(manifest.architecture) || manifest.architecture.indexOf('armv7hf') < 0 ||
-              !manifest.build || String(manifest.build.commit || '').toLowerCase() !== String(app.sourceCommit).toLowerCase() ||
-              String(manifest.package && manifest.package.asset || app.packageName) !== app.packageName) throw new Error('组件身份、通道或设备信息不匹配')
+          const manifestPlatform = Array.isArray(manifest.platform) ? manifest.platform : []
+          const manifestArchitecture = Array.isArray(manifest.architecture) ? manifest.architecture : []
+          const manifestCommit = String(manifest.build && manifest.build.commit || '').toLowerCase()
+          const manifestAsset = String(manifest.package && manifest.package.asset || app.packageName)
+          const mismatches = []
+          if (manifest.id !== app.componentId) mismatches.push('组件 ID：清单=' + String(manifest.id || '缺失') + '，预期=' + app.componentId)
+          if (String(manifest.appId) !== app.appid) mismatches.push('App ID：清单=' + String(manifest.appId || '缺失') + '，预期=' + app.appid)
+          if (manifest.channel !== expectedChannel) mismatches.push('发布通道：清单=' + String(manifest.channel || '缺失') + '，当前=' + expectedChannel)
+          if (manifestPlatform.indexOf('youdao-x5') < 0) mismatches.push('平台：清单=' + JSON.stringify(manifest.platform || null) + '，需要包含 youdao-x5')
+          if (manifestArchitecture.indexOf('armv7hf') < 0) mismatches.push('架构：清单=' + JSON.stringify(manifest.architecture || null) + '，需要包含 armv7hf')
+          if (!/^[a-f0-9]{40}$/.test(manifestCommit) || manifestCommit !== String(app.sourceCommit || '').toLowerCase()) mismatches.push('提交号：清单=' + (manifestCommit || '缺失') + '，预期=' + String(app.sourceCommit || '缺失'))
+          if (manifestAsset !== app.packageName) mismatches.push('安装包：清单=' + manifestAsset + '，预期=' + app.packageName)
+          if (mismatches.length) throw new Error('组件清单校验失败：\\n' + mismatches.join('；\\n'))
           await updateNotification(noticeId, { message: '正在下载组件安装包…', progress: 48 })
           await this.appStoreFetchFile(app.packageUrl, localPath, 180)
           await updateNotification(noticeId, { message: '正在校验组件 SHA256…', progress: 65 })
