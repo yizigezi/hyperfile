@@ -1503,6 +1503,28 @@ export default {
         }
         await updateNotification(noticeId, { message: '校验通过，正在调用系统安装器…', progress: 85 })
         this.appStoreStatus = '校验通过，正在调用系统安装器…'
+        if (app.installed) {
+          await updateNotification(noticeId, { message: '安装包校验通过，正在卸载旧版本…', progress: 78 })
+          this.appStoreStatus = '安装包校验通过，正在卸载旧版本…'
+          const uninstallTask = await native.uninstallApp(String(app.appid))
+          const uninstallDeadline = Date.now() + 180000
+          let uninstallFinished = false
+          while (Date.now() < uninstallDeadline) {
+            const uninstallResult = await native.taskStatus(uninstallTask.taskId)
+            if (!uninstallResult.running) {
+              if (Number(uninstallResult.exitCode) !== 0) {
+                throw new Error(String(uninstallResult.output || '旧版本卸载失败，已取消安装'))
+              }
+              uninstallFinished = true
+              break
+            }
+            await new Promise(resolve => setTimeout(resolve, 500))
+          }
+          if (!uninstallFinished) throw new Error('旧版本卸载超时，已取消安装')
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        await updateNotification(noticeId, { message: '旧版本处理完成，正在安装新版本…', progress: 88 })
+        this.appStoreStatus = '旧版本处理完成，正在安装新版本…'
         const task = await native.installAmr(localPath)
         const deadline = Date.now() + 300000
         while (Date.now() < deadline) {
