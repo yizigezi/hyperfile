@@ -100,6 +100,14 @@
           </div>
         </div>
         <div class="reader-setting-row" :style="{flexDirection: 'row'}">
+          <text class="reader-setting-label">文本编码</text>
+          <div class="reader-stepper" :style="{flexDirection: 'row'}">
+            <div class="reader-stepper-btn" @click="changeTextEncoding">
+              <text class="reader-stepper-value">{{ settings.textEncoding === 'gbk' ? 'GBK' : (settings.textEncoding === 'utf8' ? 'UTF-8' : '自动') }}</text>
+            </div>
+          </div>
+        </div>
+        <div class="reader-setting-row" :style="{flexDirection: 'row'}">
           <text class="reader-setting-label">翻页方向</text>
           <div class="reader-stepper" :style="{flexDirection: 'row'}">
             <div class="reader-stepper-btn" @click="changeSwipeDirection">
@@ -305,6 +313,16 @@ export default {
       setReaderSettings({ swipeDirection: direction })
       this.showControls()
     },
+    changeTextEncoding() {
+      const current = this.settings.textEncoding || 'auto'
+      const encoding = current === 'auto' ? 'utf8' : (current === 'utf8' ? 'gbk' : 'auto')
+      this.settings.textEncoding = encoding
+      setReaderSettings({ textEncoding: encoding })
+      if (this.book) this.rechunkBook()
+      else if (this.filePath) this.loadText()
+      this.showControls()
+    },
+
     async loadTarget() {
       if (this._loadingTarget) return
       this._loadingTarget = true
@@ -380,7 +398,7 @@ export default {
         await this.loadHistory()
         const saved = this.history.find(item => item && item.path === this.filePath) || null
         try {
-          const parsed = await parseBookFile(this.filePath)
+          const parsed = await parseBookFile(this.filePath, { encoding: this.settings.textEncoding })
           const decoded = String(parsed && parsed.text || '')
           this.rawText = decoded.length ? decoded : '（空文件）'
         } catch (e) {
@@ -494,7 +512,8 @@ export default {
       try {
         await new Promise(resolve => this.$page.setTimeout(resolve, 16))
         const ratio = book.pageCount > 1 ? this.currentPage / (book.pageCount - 1) : 0
-        const entry = await addBook(book.path, book.name, this.settings, book.sourcePath || book.path)
+        const sourcePath = book.sourcePath && await fs.exists(book.sourcePath) ? book.sourcePath : book.path
+        const entry = await addBook(sourcePath, book.name, this.settings, book.sourcePath || book.path)
         entry.progress = Math.round(ratio * Math.max(0, entry.pageCount - 1))
         await updateProgress(entry.id, entry.progress)
         await this.openBook(entry)
