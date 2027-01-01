@@ -111,6 +111,10 @@
                 <image class="file-open-icon" src="/assets/icons/menu_book.png" />
                 <text class="file-open-label">阅读</text>
               </div>
+              <div v-if="!selectedEntry.isDirectory && readerExInstalled && (selectedEntry.extension === 'TXT' || selectedEntry.extension === 'EPUB' || selectedEntry.extension === 'UMD')" class="file-open-row" @click="AddToShelf">
+                <image class="file-open-icon" src="/assets/icons/menu_book.png" />
+                <text class="file-open-label">加入书架（Reader EX）</text>
+              </div>
               <div v-if="!selectedEntry.isDirectory && imageExtensions[selectedEntry.extension]" class="file-open-row" @click="selectOpenWith('image')">
                 <image class="file-open-icon" src="/assets/icons/image.png" />
                 <text class="file-open-label">图片查看器</text>
@@ -161,9 +165,7 @@
                 <div class="file-operation-button file-operation-button-danger" @click="OpenDelete">
                   <text class="file-operation-danger-label">删除</text>
                 </div>
-                <div class="file-operation-button" v-if="!selectedEntry.isDirectory && readerExInstalled && (selectedEntry.extension === 'TXT' || selectedEntry.extension === 'EPUB' || selectedEntry.extension === 'UMD')" @click="AddToShelf">
-                  <text class="file-operation-label">加入书架</text>
-                </div>
+
               </div>
               <div class="file-operation-row" v-if="!selectedEntry.isDirectory && imageExtensions[selectedEntry.extension]">
                 <div class="file-operation-button" @click="SetAsDesktopWallpaper">
