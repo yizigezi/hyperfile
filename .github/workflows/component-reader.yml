@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: reader-component-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -99,33 +99,55 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.sha }}
+          TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          node - <<'NODE'
-          const fs = require('fs')
-          const path = 'components/registry.json'
-          const registry = JSON.parse(fs.readFileSync(path, 'utf8'))
-          const component = registry.components.find(item => item.id === 'hyperfile.reader')
-          if (!component) throw new Error('hyperfile.reader missing from registry')
-          const channel = process.env.GITHUB_REF_NAME === 'master' ? 'stable' : 'dev'
-          const now = new Date().toISOString()
-          component.updatedAt = now
-          if (channel === 'dev') {
-            component.latestDevTag = 'READER-DEV'
-            component.latestDevCommit = process.env.GITHUB_SHA
-          } else {
-            component.latestStableTag = 'READER-STABLE'
-            component.latestStableCommit = process.env.GITHUB_SHA
-          }
-          registry.generatedAt = now
-          fs.writeFileSync(path, JSON.stringify(registry, null, 2) + '\n')
-          NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add components/registry.json
-          if git diff --cached --quiet; then
-            echo "Component registry already up to date."
-          else
+
+          # Rebuild the registry change on top of the latest remote branch on
+          # every attempt. This preserves unrelated concurrent commits and
+          # avoids force-pushing or relying on a potentially conflicting rebase.
+          for attempt in 1 2 3 4 5; do
+            echo "Registry update attempt $attempt/5"
+            git fetch origin "$TARGET_BRANCH"
+            git checkout -B registry-update "origin/$TARGET_BRANCH"
+
+            node - <<'NODE'
+            const fs = require('fs')
+            const path = 'components/registry.json'
+            const registry = JSON.parse(fs.readFileSync(path, 'utf8'))
+            const component = registry.components.find(item => item.id === 'hyperfile.reader')
+            if (!component) throw new Error('hyperfile.reader missing from registry')
+            const channel = process.env.TARGET_BRANCH === 'master' ? 'stable' : 'dev'
+            const now = new Date().toISOString()
+            component.updatedAt = now
+            if (channel === 'dev') {
+              component.latestDevTag = 'READER-DEV'
+              component.latestDevCommit = process.env.GITHUB_SHA
+            } else {
+              component.latestStableTag = 'READER-STABLE'
+              component.latestStableCommit = process.env.GITHUB_SHA
+            }
+            registry.generatedAt = now
+            fs.writeFileSync(path, JSON.stringify(registry, null, 2) + '\\n')
+            NODE
+
+            git add components/registry.json
+            if git diff --cached --quiet; then
+              echo "Component registry already up to date."
+              exit 0
+            fi
+
             git commit -m "chore: update reader component registry [skip ci]"
-            git push origin "HEAD:$GITHUB_REF_NAME"
-          fi
+            if git push origin "HEAD:refs/heads/$TARGET_BRANCH"; then
+              echo "Component registry updated successfully."
+              exit 0
+            fi
+
+            echo "Push raced with another branch update; retrying from remote HEAD."
+            sleep "$attempt"
+          done
+
+          echo "Failed to update component registry after 5 attempts." >&2
+          exit 1
