@@ -7,7 +7,7 @@ import { withTimeout } from './async.js'
 let current = { path: '', name: '', book: null }
 const DEFAULT_SETTINGS = { fontSize: 17, lineHeight: 1.55, swipeDirection: 'horizontal', textEncoding: 'auto' }
 let settings = { fontSize: DEFAULT_SETTINGS.fontSize, lineHeight: DEFAULT_SETTINGS.lineHeight, swipeDirection: DEFAULT_SETTINGS.swipeDirection, textEncoding: DEFAULT_SETTINGS.textEncoding }
-const SETTINGS_DIR = '/userdisk/HyperFile_Data'
+const SETTINGS_DIR = '/userdisk/HyperApps_Root/config/org.coratech.readerex.haasui'
 const SETTINGS_FILE = SETTINGS_DIR + '/reader-settings.json'
 let settingsLoaded = false
 
