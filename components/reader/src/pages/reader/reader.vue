@@ -304,8 +304,8 @@ export default {
         }
         this._ignoreNextReaderClick = true
         this.$page.setTimeout(() => { this._ignoreNextReaderClick = false }, 350)
+        if (!this.controlsVisible) this.showControls()
       }
-      if (!this.controlsVisible) this.showControls()
     },
     changeSwipeDirection() {
       const direction = this.settings.swipeDirection === 'vertical' ? 'horizontal' : 'vertical'
