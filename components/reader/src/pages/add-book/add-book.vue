@@ -107,61 +107,6 @@ export default {
   padding:0 16px;
   flex-direction:row;
 }
-.add-book-card {
-  width:322px;
-  height:100%;
-  min-height:0;
-  flex-shrink:0;
-  margin-right:12px;
-  padding:12px 14px;
-  border-radius:24px;
-  background-color:@surface-container;
-  flex-direction:column;
-}
-.add-book-source-panel {
-  width:100%;
-  margin-top:10px;
-  padding:9px 12px;
-  border-radius:14px;
-  background-color:@surface-container-low;
-}
-.add-book-source-label { color:@on-surface-variant; font-size:12px; }
-.add-book-source-name { margin-top:3px; color:@on-surface; font-size:14px; }
-.add-book-field-label { margin-top:10px; }
-.add-book-name-input {
-  width:100%;
-  height:42px;
-  margin-top:5px;
-  padding:0 12px;
-  color:@on-surface;
-  background-color:@surface-container-high;
-  border-radius:12px;
-  font-size:15px;
-}
-.add-book-heading { margin-top:14px; }
-.add-book-setting-row { height:42px; min-height:42px; }
-.encoding-btn { width:100px; }
-.add-book-submit {
-  width:100%;
-  height:44px;
-  min-height:44px;
-  margin-top:10px;
-  border-radius:22px;
-}
-<style lang="less">
-@import '../../styles/material.less';
-.add-book-page {
-  min-height:0;
-  flex-direction:column;
-}
-.add-book-shelf {
-  width:100%;
-  flex:1;
-  min-height:0;
-  margin-top:10px;
-  padding:0 16px;
-  flex-direction:row;
-}
 .add-book-feature-card {
   height:176px;
   flex-shrink:0;
@@ -219,22 +164,9 @@ export default {
   align-items:center;
   justify-content:center;
 }
-.add-book-encoding-label {
-  color:@on-primary-container;
-  font-size:20px;
-  font-weight:bold;
-}
-.add-book-encoding-hint {
-  margin-top:3px;
-  color:@on-primary-container;
-  font-size:11px;
-}
-.add-book-encoding-note {
-  margin-top:8px;
-  color:@on-surface-variant;
-  font-size:11px;
-  text-align:center;
-}
+.add-book-encoding-label { color:@on-primary-container; font-size:20px; font-weight:bold; }
+.add-book-encoding-hint { margin-top:3px; color:@on-primary-container; font-size:11px; }
+.add-book-encoding-note { margin-top:8px; color:@on-surface-variant; font-size:11px; text-align:center; }
 .add-book-footer {
   width:100%;
   height:56px;
