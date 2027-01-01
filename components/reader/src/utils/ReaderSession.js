@@ -5,8 +5,8 @@ import { fs } from './FileSystem/FileSystem.js'
 import { withTimeout } from './async.js'
 
 let current = { path: '', name: '', book: null }
-const DEFAULT_SETTINGS = { fontSize: 17, lineHeight: 1.55 }
-let settings = { fontSize: DEFAULT_SETTINGS.fontSize, lineHeight: DEFAULT_SETTINGS.lineHeight }
+const DEFAULT_SETTINGS = { fontSize: 17, lineHeight: 1.55, swipeDirection: 'horizontal' }
+let settings = { fontSize: DEFAULT_SETTINGS.fontSize, lineHeight: DEFAULT_SETTINGS.lineHeight, swipeDirection: DEFAULT_SETTINGS.swipeDirection }
 const SETTINGS_DIR = '/userdisk/HyperFile_Data'
 const SETTINGS_FILE = SETTINGS_DIR + '/reader-settings.json'
 let settingsLoaded = false
@@ -20,7 +20,7 @@ export function getReaderTarget() {
 }
 
 export function getReaderSettings() {
-  return { fontSize: settings.fontSize, lineHeight: settings.lineHeight }
+  return { fontSize: settings.fontSize, lineHeight: settings.lineHeight, swipeDirection: settings.swipeDirection }
 }
 
 export async function loadReaderSettings() {
@@ -30,6 +30,7 @@ export async function loadReaderSettings() {
     const saved = JSON.parse(String(raw || ''))
     if (Number.isFinite(Number(saved.fontSize))) settings.fontSize = Math.max(12, Math.min(32, Number(saved.fontSize)))
     if (Number.isFinite(Number(saved.lineHeight))) settings.lineHeight = Math.max(1.2, Math.min(2.2, Number(saved.lineHeight)))
+    if (saved.swipeDirection === 'vertical' || saved.swipeDirection === 'horizontal') settings.swipeDirection = saved.swipeDirection
     settingsLoaded = true
   } catch (e) {
     // 文件不存在或读取失败：保持默认值；不缓存失败结果，下次调用可重试
@@ -40,6 +41,7 @@ export async function loadReaderSettings() {
 export function setReaderSettings(patch) {
   if (patch && typeof patch.fontSize === 'number') settings.fontSize = Math.max(12, Math.min(32, patch.fontSize))
   if (patch && typeof patch.lineHeight === 'number') settings.lineHeight = Math.max(1.2, Math.min(2.2, patch.lineHeight))
+  if (patch && (patch.swipeDirection === 'vertical' || patch.swipeDirection === 'horizontal')) settings.swipeDirection = patch.swipeDirection
   const snapshot = getReaderSettings()
   fs.mkdir(SETTINGS_DIR)
     .then(() => fs.writeFile(SETTINGS_FILE, JSON.stringify(snapshot)))
