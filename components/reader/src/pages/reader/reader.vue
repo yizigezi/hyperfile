@@ -358,7 +358,11 @@ export default {
     async openBook(book) {
       this.book = book
       this.mode = 'paged'
-      this.settings = Object.assign(getReaderSettings(), { fontSize: book.fontSize, lineHeight: book.lineHeight })
+      const savedSettings = getReaderSettings()
+      this.settings = Object.assign({}, savedSettings, {
+        fontSize: Number(book.fontSize) || savedSettings.fontSize,
+        lineHeight: Number(book.lineHeight) || savedSettings.lineHeight
+      })
       this.chapters = book.chapters || []
       this.currentPage = Math.min(Math.max(0, book.progress || 0), Math.max(0, book.pageCount - 1))
       this.chunkIndex = -1
@@ -490,7 +494,7 @@ export default {
     changeFontSize(delta) {
       const size = this.settings.fontSize + delta
       if (size < 12 || size > 32) return
-      this.settings.fontSize = size
+      this.settings = Object.assign({}, this.settings, { fontSize: size })
       setReaderSettings({ fontSize: size })
       if (this.book) this.rechunkBook()
       else if (this.mode === 'paged') this.repaginate()
