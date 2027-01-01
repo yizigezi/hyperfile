@@ -49,6 +49,9 @@ jobs:
       - name: Build unified filesystem JSAPI (X5 ARMv7HF)
         run: npm run build:native:fs
 
+      - name: Build unified filesystem JSAPI (ARM64)
+        run: npm run build:native:fs:arm64
+
       - name: Build X5 native video player (ARMv7)
         run: npm run build:native:video
 
