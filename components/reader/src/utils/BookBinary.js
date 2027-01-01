@@ -1,4 +1,3 @@
-import { fs } from './FileSystem/FileSystem.js'
 function decodeUtf8(value) {
  if(typeof value==='string')return value
  if(value==null)return ''
