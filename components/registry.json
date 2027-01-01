@@ -29,8 +29,8 @@
     },
     {
       "id": "hyperfile.reader",
-      "name": "Reader",
-      "description": "X5 TXT / EPUB / UMD 独立阅读器（Falcon MiniApp）",
+      "name": "Reader EX",
+      "description": "X5 独立阅读器（Falcon MiniApp）",
       "appId": "8026111800000011",
       "directory": "components/reader",
       "platforms": [
