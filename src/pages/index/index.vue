@@ -1501,8 +1501,8 @@ export default {
           if (packageInfo.version && String(packageInfo.version) !== String(manifest.version)) throw new Error('AMR 内部版本与 Release 清单不一致')
           app.appid = String(manifest.appid)
         }
-        await updateNotification(noticeId, { message: '校验通过，正在调用系统安装器…', progress: 85 })
-        this.appStoreStatus = '校验通过，正在调用系统安装器…'
+        await updateNotification(noticeId, { message: '安装包校验通过，准备处理旧版本…', progress: 72 })
+        this.appStoreStatus = '安装包校验通过，准备处理旧版本…'
         if (app.installed) {
           await updateNotification(noticeId, { message: '安装包校验通过，正在卸载旧版本…', progress: 78 })
           this.appStoreStatus = '安装包校验通过，正在卸载旧版本…'
