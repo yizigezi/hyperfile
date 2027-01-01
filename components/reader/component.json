@@ -1,8 +1,8 @@
 {
   "id": "hyperfile.reader",
   "name": "Reader",
-  "version": "0.1.1",
-  "description": "HyperFile 独立文本与电子书阅读器 MiniApp",
+  "version": "0.1.2",
+  "description": "X5 full-screen text and ebook reader with swipe paging and GBK support",
   "appId": "8026111800000011",
   "platform": [
     "youdao-x5"
