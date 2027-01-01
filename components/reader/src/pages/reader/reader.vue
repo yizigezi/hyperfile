@@ -81,12 +81,6 @@
             </div>
           </div>
 
-          <div class="dialog-mask pagination-loading-mask page-frame-dialog-mask" v-if="busy">
-            <div class="dialog-card pagination-loading-card">
-              <text class="dialog-title">{{ busyMessage || '正在处理分页' }}</text>
-              <text class="dialog-description">请稍候，完成后会自动继续。</text>
-            </div>
-          </div>
         </div>
         <div class="reader-setting-row" :style="{flexDirection: 'row'}">
           <text class="reader-setting-label">行距</text>
@@ -117,6 +111,12 @@
           </div>
         </div>
         </scroller>
+      </div>
+    </div>
+    <div class="dialog-mask pagination-loading-mask page-frame-dialog-mask" v-if="busy">
+      <div class="dialog-card pagination-loading-card">
+        <text class="dialog-title">{{ busyMessage || '正在处理分页' }}</text>
+        <text class="dialog-description">请稍候，完成后会自动继续。</text>
       </div>
     </div>
   </div>
