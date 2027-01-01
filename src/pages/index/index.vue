@@ -695,8 +695,6 @@
 import FlQrcode from 'falcon-ui/src/packages/qr-code/index.vue'
 import { fs, copyPath } from '../../utils/FileSystem/FileSystem.js'
 import { withTimeout } from '../../utils/async.js'
-import { setReaderTarget, getReaderSettings, loadReaderSettings } from '../../utils/ReaderSession.js'
-import { addBook } from '../../utils/Bookshelf.js'
 import BuildInfo from '../../utils/BuildInfo.js'
 import { beginTextEdit } from '../../utils/FalconTextInput.js'
 import { addNotification, updateNotification, completeNotification } from '../../utils/Notifications.js'
@@ -819,7 +817,6 @@ export default {
       buildDate: BuildInfo.builtAt || '—',
       repoUrl: 'github.com/yizigezi/hyperfile',
       license: 'GPL-3.0',
-      paginationLoading: false,
       showSetupConfirm: false,
       showDiagnostics: false,
       diagnosticLines: [],
