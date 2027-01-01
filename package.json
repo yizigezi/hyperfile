@@ -19,17 +19,18 @@
     "build": "aiot-cli -p",
     "build:dev": "aiot-cli",
     "build:bin": "aiot-cli -q -p",
-    "build:prod": "aiot-cli -c -q -p",
+    "build:prod": "npm run build:native:fs && aiot-cli -c -q -p",
     "build:bin-nopack": "aiot-cli -q",
     "build:web": "aiot-cli build-web",
     "build:simulator": "aiot-cli simulator ./",
     "build:native:armv7": "bash tools/build-httpd.sh armv7",
     "build:native:arm64": "bash tools/build-httpd.sh arm64",
-    "build:native": "npm run build:native:fs && npm run build:native:armv7 && npm run build:native:arm64",
+    "build:native": "npm run build:native:fs && npm run build:native:fs:arm64 && npm run build:native:armv7 && npm run build:native:arm64",
     "check": "aiot-cli check",
     "check:beta": "aiot-cli check -b",
     "build:native:video": "bash tools/build-video-player.sh",
-    "build:native:fs": "bash tools/build-fs-plugin.sh"
+    "build:native:fs": "bash tools/build-fs-plugin.sh armv7",
+    "build:native:fs:arm64": "bash tools/build-fs-plugin.sh arm64"
   },
   "keywords": [
     "iot",
