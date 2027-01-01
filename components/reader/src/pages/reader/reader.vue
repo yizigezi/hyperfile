@@ -36,7 +36,7 @@
         <image class="material-icon" src="/assets/icons/settings.png" />
       </div>
     </div></scroller></div>
-    <div class="reader-layout-dialog-host">
+    <div class="reader-layout-dialog-host" v-if="tocVisible || settingsVisible || busy">
     <!-- 目录（小说章节自动生成） -->
     <div class="reader-panel-mask page-frame-dialog-mask" v-if="tocVisible" @click="closeDialog">
       <div class="toc-panel" @click.stop>
