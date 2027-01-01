@@ -21,8 +21,8 @@ const LEGACY_SHELF_DIR = '/userdisk/HyperFile/bookshelf'
 let migrationChecked = false
 export const CHUNK_PAGES = 10
 
-// 与阅读页几何一致（800×254 横屏：文本区 624×230）
-const TEXT_WIDTH = 624
+// X5 全屏阅读区域（800×254，左右 18px、上下 12px 内边距）
+const TEXT_WIDTH = 764
 const TEXT_HEIGHT = 230
 const ADD_MAX_CHARS = 3000000
 
@@ -167,7 +167,7 @@ export async function updateBookSettings(id, settings) {
  * 同一路径的旧条目会被替换（重复加入 = 按当前设置重新分页）。
  */
 export async function addBook(filePath, name, settings, sourcePath) {
-  const parsed = await parseBookFile(filePath)
+  const parsed = await parseBookFile(filePath, { encoding: settings && settings.textEncoding })
   const content = String(parsed && parsed.text || '')
   if (!content) throw new Error('文件为空')
   if (content.length > ADD_MAX_CHARS) throw new Error('文件过大（超过 ' + ADD_MAX_CHARS + ' 字符）')
