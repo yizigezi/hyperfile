@@ -30,7 +30,7 @@ EPUB 提取由独立原生 C 解析器执行，解析任务运行在 pthread 后
 
 - 原生 EPUB 解析器位于 `native/epub_parser.c`，压缩解码使用 vendored miniz（Unlicense），不依赖设备系统的 libz。
 - EPUB 独立加载 `hyperfile_file_ext_epub`，提供 `startEpubParse(path)` 和 `pollEpubParse(taskId)`；其 pthread/miniz 依赖不进入 `hyperfile_local_ops`。
-- `hyperfile_local_ops` 保留原有 `buildPages()` 和 `readBinary()` 等功能，构建依赖恢复为拆分前的配置。
+- `hyperfile_local_ops` 保留原生分页 `buildPages()`；文件二进制读取统一由 `fs.readBinary()` 提供。
 - 原生 EPUB 解析限制：ZIP 文件最大 64 MiB，单个解压条目最大 32 MiB，正文最大 8 MiB。
-- UMD 仍由 JS 解析器处理，并通过 `readBinary(path)` 读取二进制数据。
+- UMD 仍由 JS 解析器处理，并通过统一的 `fs.readBinary(path)` 读取二进制数据。
 - 书架保存解析后的文本和分页缓存，调整字号/行距时不必再次解包原始 EPUB/UMD。
