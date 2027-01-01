@@ -130,7 +130,7 @@ jobs:
               component.latestStableCommit = process.env.GITHUB_SHA
             }
             registry.generatedAt = now
-            fs.writeFileSync(path, JSON.stringify(registry, null, 2) + '\\n')
+            fs.writeFileSync(path, JSON.stringify(registry, null, 2) + '\n')
             NODE
 
             git add components/registry.json
