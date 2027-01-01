@@ -68,6 +68,7 @@
             <image class="material-icon" src="/assets/icons/close.png" />
           </div>
         </div>
+        <scroller class="reader-settings-scroll" scroll-y="true" show-scrollbar="false">
         <div class="reader-setting-row" :style="{flexDirection: 'row'}">
           <text class="reader-setting-label">字号</text>
           <div class="reader-stepper" :style="{flexDirection: 'row'}">
@@ -115,6 +116,7 @@
             </div>
           </div>
         </div>
+        </scroller>
       </div>
     </div>
   </div>
@@ -304,7 +306,6 @@ export default {
         }
         this._ignoreNextReaderClick = true
         this.$page.setTimeout(() => { this._ignoreNextReaderClick = false }, 350)
-        if (!this.controlsVisible) this.showControls()
       }
     },
     changeSwipeDirection() {
@@ -460,9 +461,9 @@ export default {
     nextPage() {
       this.goToPage(this.currentPage + 1)
     },
-    jumpToChapter(index) {
+    async jumpToChapter(index) {
       const chapter = this.chapters[index]
-      if (chapter) this.goToPage(chapter.page)
+      if (chapter) await this.goToPage(chapter.page)
       this.closeDialog()
     },
     toggleToc() {
@@ -576,9 +577,10 @@ export default {
 .reader-page-text { width:100%; height:100%; }
 .reader-scroll-area { width:100%; height:100%; }
 .reader-scroll-text { width:100%; }
-.reader-layout .reader-panel { width:500px; padding:10px; margin:0; }
-.reader-layout .reader-panel-header { height:36px; }
-.reader-layout .reader-setting-row { height:42px; }
+.reader-layout .reader-panel { width:92%; max-width:500px; height:90%; max-height:92%; padding:10px; margin:0; }
+.reader-layout .reader-panel-header { height:36px; flex-shrink:0; }
+.reader-layout .reader-settings-scroll { width:100%; height:0; flex:1; min-height:0; }
+.reader-layout .reader-setting-row { height:42px; flex-shrink:0; }
 .reader-layout .reader-stepper-btn { width:58px; height:34px; border-radius:17px; }
 .reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
 .reader-panel-mask { position:absolute; left:0; right:0; top:0; bottom:0; background-color:rgba(0,0,0,0.55); align-items:center; justify-content:center; }
