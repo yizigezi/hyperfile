@@ -7,11 +7,13 @@
       </div>
       <text class="app-title">书架</text>
       <div class="top-spacer"></div>
-      <div class="icon-btn gap-left" @click="openDefaultSettings">
-        <image class="material-icon" src="/assets/icons/settings.png" />
-      </div>
-      <div class="icon-btn gap-left" @click="refresh">
-        <image class="material-icon" src="/assets/icons/refresh.png" />
+      <div class="shelf-top-actions">
+        <div class="icon-btn" @click="openDefaultSettings">
+          <image class="material-icon" src="/assets/icons/settings.png" />
+        </div>
+        <div class="icon-btn gap-left" @click="refresh">
+          <image class="material-icon" src="/assets/icons/refresh.png" />
+        </div>
       </div>
     </div>
 
@@ -178,4 +180,13 @@ export default {
 
 <style lang="less">
 @import '../../styles/material.less';
+
+.shelf-top-actions {
+  width: 114px;
+  height: 52px;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
 </style>
