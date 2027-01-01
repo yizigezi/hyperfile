@@ -27,8 +27,8 @@ static JSValue js_decode_gbk(JSContext *ctx, JSValueConst this_val, int argc, JS
  input = JS_GetArrayBuffer(ctx, &input_len, argv[0]);
  if (!input) return JS_ThrowTypeError(ctx, "decodeGbk expects an ArrayBuffer");
  if (input_len > 64UL * 1024UL * 1024UL) return JS_ThrowRangeError(ctx, "decodeGbk input exceeds 64 MiB");
- if (input_len > (SIZE_MAX - 16) / 4) return JS_ThrowRangeError(ctx, "decodeGbk input is too large");
- output_cap = input_len * 4 + 16;
+ if (input_len > (SIZE_MAX - 16) / 3) return JS_ThrowRangeError(ctx, "decodeGbk input is too large");
+ output_cap = input_len * 3 + 16;
  output = (char *)malloc(output_cap ? output_cap : 16);
  if (!output) return JS_ThrowOutOfMemory(ctx);
  converter = iconv_open("UTF-8", "GBK");
