@@ -53,6 +53,15 @@ static JSValue make_error(JSContext* ctx, const char* syscall, const char* path)
     return error;
 }
 
+static JSValue make_error_code(JSContext* ctx, const char* syscall, const char* path, int code)
+{
+    char msg[512];
+    snprintf(msg, sizeof(msg), "%s %s: %s", syscall, path ? path : "", strerror(code));
+    JSValue error = JS_NewError(ctx);
+    JS_SetPropertyStr(ctx, error, "message", JS_NewString(ctx, msg));
+    return error;
+}
+
 static JSValue reject_errno(JSContext* ctx, const char* syscall, const char* path)
 {
     return make_rejected_promise(ctx, make_error(ctx, syscall, path));
@@ -448,8 +457,8 @@ static JSValue js_copy_path(JSContext *ctx, JSValueConst this_val,
     saved = errno;
     JS_FreeCString(ctx, source);
     JS_FreeCString(ctx, destination);
-    if (result != 0) return JS_ThrowTypeError(ctx, "copyPath failed: %s", strerror(saved));
-    return JS_UNDEFINED;
+    if (result != 0) return make_rejected_promise(ctx, make_error_code(ctx, "copyPath", source, saved));
+    return make_resolved_promise(ctx, JS_UNDEFINED);
 }
 
 
@@ -468,8 +477,8 @@ static JSValue js_rename_path(JSContext *ctx, JSValueConst this_val,
     saved = errno;
     JS_FreeCString(ctx, source);
     JS_FreeCString(ctx, destination);
-    if (result != 0) return JS_ThrowTypeError(ctx, "renamePath failed: %s", strerror(saved));
-    return JS_UNDEFINED;
+    if (result != 0) return make_rejected_promise(ctx, make_error_code(ctx, "renamePath", source, saved));
+    return make_resolved_promise(ctx, JS_UNDEFINED);
 }
 
 
