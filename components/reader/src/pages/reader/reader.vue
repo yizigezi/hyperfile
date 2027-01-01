@@ -513,7 +513,7 @@ export default {
         await new Promise(resolve => this.$page.setTimeout(resolve, 16))
         const ratio = book.pageCount > 1 ? this.currentPage / (book.pageCount - 1) : 0
         const sourcePath = book.sourcePath && await fs.exists(book.sourcePath) ? book.sourcePath : book.path
-        const entry = await addBook(sourcePath, book.name, this.settings, book.sourcePath || book.path)
+        const entry = await addBook(sourcePath, book.name, this.settings, sourcePath)
         entry.progress = Math.round(ratio * Math.max(0, entry.pageCount - 1))
         await updateProgress(entry.id, entry.progress)
         await this.openBook(entry)
@@ -569,13 +569,17 @@ export default {
 .reader-layout-left-scroll { width:68px; height:0; flex:1; }
 .reader-layout-left-content { width:68px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
 .reader-layout-left-items { width:52px; align-self:center; flex-direction:column; align-items:center; justify-content:center; }
-.reader-layout-center { position:absolute; left:0; right:0; top:0; bottom:0; width:100%; height:100%; padding:12px 18px; flex-direction:column; z-index:1; }
+.reader-layout-center { position:absolute; left:0; top:0; width:100%; height:100%; padding:12px 18px; flex-direction:column; z-index:1; }
 .reader-layout-right { position:absolute; right:0; top:0; width:76px; height:100%; flex-direction:column; z-index:20; background-color:rgba(20,20,20,0.72); }
 .reader-layout-right-scroll { width:76px; height:0; flex:1; }
 .reader-layout-right-content { width:76px; min-height:100%; flex-direction:column; align-items:center; justify-content:center; }
 .reader-page-text { width:100%; height:100%; }
 .reader-scroll-area { width:100%; height:100%; }
 .reader-scroll-text { width:100%; }
+.reader-panel { width:500px; padding:10px; margin:0; }
+.reader-panel-header { height:36px; }
+.reader-setting-row { height:42px; }
+.reader-stepper-btn { width:58px; height:34px; border-radius:17px; }
 .reader-layout-dialog-host { position:absolute; left:0; right:0; top:0; bottom:0; z-index:40; }
 .reader-panel-mask { position:absolute; left:0; right:0; top:0; bottom:0; background-color:rgba(0,0,0,0.55); align-items:center; justify-content:center; }
 .toc-panel { width:720px; height:224px; max-height:224px; padding:12px; background-color:#202124; flex-direction:column; }
