@@ -8,9 +8,10 @@ if command -v zig >/dev/null 2>&1; then CC=(zig cc -target "$TRIPLE")
 elif python3 -c "import ziglang" >/dev/null 2>&1; then CC=(python3 -m ziglang cc -target "$TRIPLE")
 else echo "zig is required" >&2; exit 1; fi
 mkdir -p "$OUT_DIR"
-# Reader EX is a standalone AMR, so bundle the same filesystem JSAPI
-# modules that the main HyperApps application loads globally.
-MAIN_LIB_DIR="$ROOT/../../libs"
+MAIN_ROOT="$ROOT/../.."
+bash "$MAIN_ROOT/tools/build-fs-plugin.sh"
+MAIN_LIB_DIR="$MAIN_ROOT/libs"
+# Reader EX still bundles the non-filesystem native adapter for pagination and app services.
 for module in libjsapi_fs.so libjsapi_hyperfile_local_ops.so; do
   [ -f "$MAIN_LIB_DIR/$module" ] || { echo "Missing required main-app JSAPI: $MAIN_LIB_DIR/$module" >&2; exit 1; }
   cp "$MAIN_LIB_DIR/$module" "$OUT_DIR/$module"
