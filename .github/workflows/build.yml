@@ -118,7 +118,7 @@ jobs:
             builtAt: new Date().toISOString(),
             asset: 'HyperFile.amr',
             changelog: process.env.CHANNEL === 'dev'
-              ? fs.readFileSync('.github/NIGHTLY_CHANGELOG.md', 'utf8').split(/\\r?\\n/).map(line => line.replace(/^\\s*\\d+[.)、]\\s*/, '').trim()).filter(Boolean)
+              ? fs.readFileSync('.github/NIGHTLY_CHANGELOG.md', 'utf8').split(/\r?\n/).map(line => line.replace(/^\s*\d+[.)、]\s*/, '').trim()).filter(Boolean)
               : []
           }
           fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n')
