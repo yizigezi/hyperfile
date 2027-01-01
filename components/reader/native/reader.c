@@ -25,7 +25,7 @@ static JSValue js_decode_gbk(JSContext *ctx, JSValueConst this_val, int argc, JS
  iconv_t converter; JSValue result; (void)this_val;
  if (argc < 1) return JS_ThrowTypeError(ctx, "decodeGbk requires an ArrayBuffer");
  input = JS_GetArrayBuffer(ctx, &input_len, argv[0]);
- if (!input) return JS_ThrowTypeError(ctx, "decodeGbk expects an ArrayBuffer");
+ if (!input && input_len != 0) return JS_ThrowTypeError(ctx, "decodeGbk expects an ArrayBuffer");
  if (input_len > 64UL * 1024UL * 1024UL) return JS_ThrowRangeError(ctx, "decodeGbk input exceeds 64 MiB");
  if (input_len > (SIZE_MAX - 16) / 3) return JS_ThrowRangeError(ctx, "decodeGbk input is too large");
  output_cap = input_len * 3 + 16;
