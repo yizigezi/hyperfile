@@ -252,6 +252,7 @@ export default {
       this.saveProgress()
     },
     onReaderTap() {
+      if (this._ignoreNextReaderClick) { this._ignoreNextReaderClick = false; return }
       if (this.tocVisible || this.settingsVisible) return
       if (this.controlsVisible) this.hideControls()
       else this.showControls()
@@ -293,6 +294,8 @@ export default {
           if (delta < 0) this.nextPage()
           else this.previousPage()
         }
+        this._ignoreNextReaderClick = true
+        this.$page.setTimeout(() => { this._ignoreNextReaderClick = false }, 350)
       }
       if (!this.controlsVisible) this.showControls()
     },
@@ -463,6 +466,7 @@ export default {
     closeDialog() {
       this.tocVisible = false
       this.settingsVisible = false
+      if (this.controlsVisible) this.showControls()
     },
     changeFontSize(delta) {
       const size = this.settings.fontSize + delta
