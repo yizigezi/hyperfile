@@ -1356,8 +1356,10 @@ export default {
                 !Array.isArray(component.platforms) || component.platforms.indexOf('youdao-x5') < 0 ||
                 !Array.isArray(component.architectures) || component.architectures.indexOf('armv7hf') < 0) continue
             const tag = this.appStoreChannel === 'dev' ? component.latestDevTag : component.latestStableTag
-            const commit = String(this.appStoreChannel === 'dev' ? component.latestDevCommit || '' : component.latestStableCommit || '').toLowerCase()
-            if (!tag || !/^[a-f0-9]{40}$/.test(commit)) continue
+            if (!tag) continue
+            let commit = String(this.appStoreChannel === 'dev' ? component.latestDevCommit || '' : component.latestStableCommit || '').toLowerCase()
+            try { commit = await getSourceCommit(owner, repo, tag) } catch (e) {}
+            if (!/^[a-f0-9]{40}$/.test(commit)) continue
             const packageName = String(component.packageAsset || '')
             if (!/^[^/]+\.amr$/i.test(packageName)) continue
             const releaseBase = 'https://github.com/yizigezi/hyperfile/releases/download/' + encodeURIComponent(tag) + '/'
