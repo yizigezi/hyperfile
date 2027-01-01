@@ -4,7 +4,7 @@
   - 书架书籍：加入时已预分页，按 chunk 懒加载，进度记忆到 shelf.json
   - 其他文本：保留滚动浏览；ad-hoc 阅读进度记 reader-history.json
   - 设置：字号 / 行距步进器（readex-nt 同款），改动后按比例保持阅读位置
-  几何沿 readex-nt：左轨 68 / 右轨 76 / 文本区 624×230（800×254 横屏）
+  X5 横屏 800×254：正文全屏绘制，工具栏作为浮层自动隐藏
 -->
 <template>
   <div class="reader-page reader-layout">
@@ -166,8 +166,8 @@ function decodeText(value) {
 }
 
 // readex-nt 阅读页几何（800 × 254 横屏）
-const TEXT_WIDTH = 800
-const TEXT_HEIGHT = 254
+const TEXT_WIDTH = 764
+const TEXT_HEIGHT = 230
 const PAGED_MAX_CHARS = 8000000 // 超大文本降级为滚动，避免一次分页卡死
 const DATA_DIR = '/userdisk/HyperFile_Data'
 const HISTORY_FILE = DATA_DIR + '/reader-history.json'
