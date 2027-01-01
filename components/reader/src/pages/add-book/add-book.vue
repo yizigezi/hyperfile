@@ -3,7 +3,9 @@
     <div class="app-topbar">
       <div class="icon-btn" @click="goBack"><image class="material-icon" src="/assets/icons/arrow_back.png" /></div>
       <text class="app-title">新增书籍</text>
-      <div class="top-spacer"></div>
+      <div class="add-book-top-action" :class="{ 'is-busy': busy }" @click="submit">
+        <text class="add-book-top-action-label">{{ busy ? '处理中…' : '加入书架' }}</text>
+      </div>
     </div>
     <div class="page-body add-book-page">
       <scroller class="add-book-shelf" :style="{flexDirection: 'row'}" scroll-direction="horizontal" show-scrollbar="false">
@@ -46,11 +48,7 @@
           <text class="add-book-encoding-note">自动 → UTF-8 → GBK</text>
         </div>
       </scroller>
-      <div class="add-book-footer">
-        <div class="primary-action add-book-submit" @click="submit">
-          <text class="primary-action-label">{{ busy ? '正在解析并加入…' : '加入书架' }}</text>
-        </div>
-      </div>
+
     </div>
     <div class="toast" v-if="toast"><text class="toast-text">{{ toast }}</text></div>
   </div>
@@ -167,19 +165,20 @@ export default {
 .add-book-encoding-label { color:@on-primary-container; font-size:20px; font-weight:bold; }
 .add-book-encoding-hint { margin-top:3px; color:@on-primary-container; font-size:11px; }
 .add-book-encoding-note { margin-top:8px; color:@on-surface-variant; font-size:11px; text-align:center; }
-.add-book-footer {
-  width:100%;
-  height:56px;
-  flex-shrink:0;
-  padding:4px 16px 8px;
+.add-book-top-action {
+  height:36px;
+  min-width:88px;
+  padding:0 14px;
+  margin-right:12px;
+  border-radius:18px;
+  background-color:@primary;
   align-items:center;
   justify-content:center;
 }
-.add-book-submit {
-  width:100%;
-  height:44px;
-  min-height:44px;
-  margin-top:0;
-  border-radius:22px;
+.add-book-top-action-label {
+  color:@on-primary;
+  font-size:14px;
+  font-weight:bold;
 }
+.add-book-top-action.is-busy { opacity:0.65; }
 </style>
