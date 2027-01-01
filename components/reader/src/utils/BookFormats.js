@@ -50,6 +50,50 @@ function decodeUtf8(bytes) {
   return chunks.join('')
 }
 
+function isValidUtf8(bytes) {
+  for (let i = 0; i < bytes.length;) {
+    const a = bytes[i++]
+    if (a < 0x80) continue
+    if (a >= 0xc2 && a <= 0xdf) {
+      if (i >= bytes.length || (bytes[i++] & 0xc0) !== 0x80) return false
+      continue
+    }
+    if (a >= 0xe0 && a <= 0xef) {
+      if (i + 1 >= bytes.length) return false
+      const b = bytes[i++], c = bytes[i++]
+      if ((b & 0xc0) !== 0x80 || (c & 0xc0) !== 0x80) return false
+      if (a === 0xe0 && b < 0xa0) return false
+      if (a === 0xed && b >= 0xa0) return false
+      continue
+    }
+    if (a >= 0xf0 && a <= 0xf4) {
+      if (i + 2 >= bytes.length) return false
+      const b = bytes[i++], c = bytes[i++], d = bytes[i++]
+      if ((b & 0xc0) !== 0x80 || (c & 0xc0) !== 0x80 || (d & 0xc0) !== 0x80) return false
+      if (a === 0xf0 && b < 0x90) return false
+      if (a === 0xf4 && b >= 0x90) return false
+      continue
+    }
+    return false
+  }
+  return true
+}
+
+async function decodePlainText(bytes, originalBuffer) {
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return decodeUtf8(bytes.subarray(3))
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return decodeUtf16LE(bytes.subarray(2))
+  }
+  if (isValidUtf8(bytes)) return decodeUtf8(bytes)
+  const native = await import('reader_native').then(m => m.default || m)
+  if (!native || typeof native.decodeGbk !== 'function') {
+    throw new Error('文本不是有效 UTF-8，且当前原生模块不支持 GBK 解码，请更新阅读器组件')
+  }
+  return native.decodeGbk(originalBuffer)
+}
+
 function decodeUtf16LE(bytes) {
   // Convert in bounded chunks so large UMD books do not build a string one
   // code unit at a time. Preserve surrogate pairs as their original units.
@@ -450,7 +494,8 @@ export async function parseBookFile(path) {
   const ext = String(path || '').split('.').pop().toLowerCase()
   if (ext !== 'epub' && ext !== 'umd') {
     const value = await readBookSource(path)
-    const text = typeof value === 'string' ? value : decodeUtf8(bytesOf(value))
+    const bytes = bytesOf(value)
+    const text = await decodePlainText(bytes, value)
     return { text, title: '', format: 'TXT', chapters: [] }
   }
   if (ext === 'epub') {
