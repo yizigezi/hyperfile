@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T07:49:21.219Z",
+  "generatedAt": "2027-01-01T19:41:43.487Z",
   "repository": "yizigezi/hyperfile",
   "releasesApi": "https://api.github.com/repos/yizigezi/hyperfile/releases?per_page=100",
   "components": [
@@ -43,11 +43,11 @@
         "stable",
         "dev"
       ],
-      "updatedAt": "2027-01-01T07:49:21.219Z",
+      "updatedAt": "2027-01-01T19:41:43.487Z",
       "latestStableTag": null,
       "latestStableCommit": null,
       "latestDevTag": "READER-DEV",
-      "latestDevCommit": "4c3f8c2f487b66e265018886a81302766391e7e5",
+      "latestDevCommit": "776ef1f913151b59b49e96c2a683deb5f8c73334",
       "packageAsset": "HyperReader.amr"
     }
   ]
