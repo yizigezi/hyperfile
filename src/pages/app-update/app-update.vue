@@ -18,6 +18,13 @@
         <div class="primary-action" v-if="status === 'available' && !installing" @click="installUpdate"><text class="primary-action-label">下载并安装</text></div>
         <div class="file-operation-button" v-else-if="status === 'error' || status === 'idle'" @click="checkUpdate"><text class="file-operation-label">重新检查</text></div>
       </div>
+      <div class="app-update-card changelog-card" v-if="manifest && manifest.changelog && manifest.changelog.length">
+        <text class="section-heading">更新日志</text>
+        <div class="changelog-item" v-for="(item, index) in manifest.changelog" :key="index">
+          <text class="changelog-index">{{ index + 1 }}.</text>
+          <text class="changelog-text">{{ item }}</text>
+        </div>
+      </div>
     </scroller>
   </div>
 </template>
@@ -167,4 +174,8 @@ export default {
 .update-info-scroll { flex:1; padding:12px 16px; }
 .app-update-card { padding:16px; border-radius:14px; background-color:@surface-container; }
 .app-update-state { margin:8px 0; color:@primary; font-size:13px; font-weight:bold; }
+.changelog-card { margin-top:12px; }
+.changelog-item { flex-direction:row; align-items:flex-start; margin-top:10px; }
+.changelog-index { width:22px; color:@primary; font-size:13px; }
+.changelog-text { flex:1; color:@on-surface; font-size:13px; line-height:20px; }
 </style>
