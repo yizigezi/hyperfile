@@ -20,7 +20,7 @@
       <text class="rail-progress" v-if="mode === 'paged'">{{ progressLabel }}</text>
     </div></div></scroller></div>
     <div class="reader-layout-center" @click="onReaderTap" @touchstart="onTouchStart" @touchend="onTouchEnd">
-      <text v-if="mode === 'paged'" class="reader-page-text" :style="textStyle">{{ pageText }}</text>
+      <text v-if="mode === 'paged'" :key="'reader-page-' + settings.fontSize + '-' + settings.lineHeight" class="reader-page-text" :style="textStyle">{{ pageText }}</text>
       <scroller v-else class="reader-scroll-area" scroll-y="true" show-scrollbar="false">
         <text class="reader-scroll-text" :style="textStyle">{{ rawText }}</text>
       </scroller>
