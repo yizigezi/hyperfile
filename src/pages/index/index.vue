@@ -1358,7 +1358,9 @@ export default {
             const tag = this.appStoreChannel === 'dev' ? component.latestDevTag : component.latestStableTag
             if (!tag) continue
             let commit = String(this.appStoreChannel === 'dev' ? component.latestDevCommit || '' : component.latestStableCommit || '').toLowerCase()
-            try { commit = await getSourceCommit(owner, repo, tag) } catch (e) {}
+            // The component registry is the published release contract. Do not replace its
+            // expected commit with a separately resolved mutable tag: during rolling-release
+            // updates those two GitHub endpoints can briefly describe different generations.
             if (!/^[a-f0-9]{40}$/.test(commit)) continue
             const packageName = String(component.packageAsset || '')
             if (!/^[^/]+\.amr$/i.test(packageName)) continue
