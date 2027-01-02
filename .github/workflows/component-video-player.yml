@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: video-player-component-${{ github.ref }}
+  group: component-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -162,50 +162,49 @@ jobs:
               --notes "Rolling stable channel build. Commit: $GITHUB_SHA"
           fi
 
-      - name: Update component registry
+      - name: Publish component registry release
         if: github.event_name != 'pull_request'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
-            echo "Registry update attempt $attempt/5"
-            git fetch origin "$GITHUB_REF_NAME"
-            git checkout -B registry-update "origin/$GITHUB_REF_NAME"
-            node - <<'NODE'
-            const fs = require('fs')
-            const registry = JSON.parse(fs.readFileSync('components/registry.json', 'utf8'))
-            const component = registry.components.find(item => item.id === 'hyperfile.video-player')
-            if (!component) throw new Error('video player missing from registry')
-            const channel = process.env.GITHUB_REF_NAME === 'master' ? 'stable' : 'dev'
-            if (channel === 'stable') {
-              component.latestStableTag = 'VIDEO-PLAYER-STABLE'
-              component.latestStableCommit = process.env.GITHUB_SHA
-            } else {
-              component.latestDevTag = 'VIDEO-PLAYER-DEV'
-              component.latestDevCommit = process.env.GITHUB_SHA
-            }
-            component.channels = ['stable', 'dev']
-            component.updatedAt = new Date().toISOString()
-            registry.generatedAt = component.updatedAt
-            fs.writeFileSync('components/registry.json', JSON.stringify(registry, null, 2) + '\\n')
-            NODE
-            git add components/registry.json
-            if git diff --cached --quiet; then
-              echo "Component registry already up to date."
-              exit 0
-            fi
-            git commit -m "chore: update video player component registry [skip ci]"
-            if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
-              echo "Component registry updated successfully."
-              exit 0
-            fi
-            echo "Registry push raced; retrying from latest remote HEAD."
-            sleep "$attempt"
-          done
-          echo "Failed to update component registry after 5 attempts." >&2
-          exit 1
+          CHANNEL="$(cat components/video-player/.release-channel)"
+          COMPONENT_TAG="$(cat components/video-player/.release-tag)"
+          if [ "$CHANNEL" = "dev" ]; then REGISTRY_TAG=COMPONENT-REGISTRY-DEV
+          else REGISTRY_TAG=COMPONENT-REGISTRY-STABLE; fi
+          REGISTRY_FILE="$RUNNER_TEMP/components-registry.json"
+          if gh release view "$REGISTRY_TAG" >/dev/null 2>&1; then
+            gh release download "$REGISTRY_TAG" --pattern components-registry.json --dir "$RUNNER_TEMP"
+          else
+            cp components/registry.json "$REGISTRY_FILE"
+          fi
+          node - "$REGISTRY_FILE" "$CHANNEL" "$GITHUB_SHA" "$COMPONENT_TAG" <<'NODE'
+          const fs = require('fs')
+          const [file, channel, commit, tag] = process.argv.slice(2)
+          const registry = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const item = registry.components.find(x => x.id === 'hyperfile.video-player')
+          if (!item) throw new Error('hyperfile.video-player missing from registry')
+          item.updatedAt = new Date().toISOString()
+          if (channel === 'dev') { item.latestDevTag = tag; item.latestDevCommit = commit }
+          else { item.latestStableTag = tag; item.latestStableCommit = commit }
+          registry.generatedAt = item.updatedAt
+          fs.writeFileSync(file, JSON.stringify(registry, null, 2) + '\n')
+          NODE
+          if gh release view "$REGISTRY_TAG" >/dev/null 2>&1; then
+            gh release upload "$REGISTRY_TAG" "$REGISTRY_FILE" --clobber
+          elif [ "$CHANNEL" = dev ]; then
+            gh release create "$REGISTRY_TAG" "$REGISTRY_FILE" --target "$GITHUB_SHA" --prerelease --title "$REGISTRY_TAG" --notes "Component registry development channel."
+          else
+            gh release create "$REGISTRY_TAG" "$REGISTRY_FILE" --target "$GITHUB_SHA" --title "$REGISTRY_TAG" --notes "Component registry stable channel."
+          fi
+          gh release download "$REGISTRY_TAG" --pattern components-registry.json --dir "$RUNNER_TEMP/verify"
+          node - "$RUNNER_TEMP/verify/components-registry.json" "$CHANNEL" "$GITHUB_SHA" <<'NODE'
+          const fs = require('fs')
+          const [file, channel, expected] = process.argv.slice(2)
+          const registry = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const item = registry.components.find(x => x.id === 'hyperfile.video-player')
+          const actual = channel === 'dev' ? item?.latestDevCommit : item?.latestStableCommit
+          if (String(actual || '').toLowerCase() !== expected.toLowerCase()) throw new Error('Published registry commit does not match workflow SHA')
+          NODE

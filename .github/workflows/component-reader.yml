@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: reader-component-${{ github.ref }}
+  group: component-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -111,60 +111,49 @@ jobs:
           else
             gh release create "$TAG" HyperReader.amr release-manifest.json SHA256SUMS --target "$GITHUB_SHA" --title "$TAG" --notes "Rolling stable channel build. Commit: $GITHUB_SHA"
           fi
-      - name: Update component registry
+      - name: Publish component registry release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.sha }}
-          TARGET_BRANCH: ${{ github.ref_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          # Rebuild the registry change on top of the latest remote branch on
-          # every attempt. This preserves unrelated concurrent commits and
-          # avoids force-pushing or relying on a potentially conflicting rebase.
-          for attempt in 1 2 3 4 5; do
-            echo "Registry update attempt $attempt/5"
-            git fetch origin "$TARGET_BRANCH"
-            git checkout -B registry-update "origin/$TARGET_BRANCH"
-
-            node - <<'NODE'
-            const fs = require('fs')
-            const path = 'components/registry.json'
-            const registry = JSON.parse(fs.readFileSync(path, 'utf8'))
-            const component = registry.components.find(item => item.id === 'hyperfile.reader')
-            if (!component) throw new Error('hyperfile.reader missing from registry')
-            const channel = process.env.TARGET_BRANCH === 'master' ? 'stable' : 'dev'
-            const now = new Date().toISOString()
-            component.updatedAt = now
-            if (channel === 'dev') {
-              component.latestDevTag = 'READER-DEV'
-              component.latestDevCommit = process.env.GITHUB_SHA
-            } else {
-              component.latestStableTag = 'READER-STABLE'
-              component.latestStableCommit = process.env.GITHUB_SHA
-            }
-            registry.generatedAt = now
-            fs.writeFileSync(path, JSON.stringify(registry, null, 2) + '\n')
-            NODE
-
-            git add components/registry.json
-            if git diff --cached --quiet; then
-              echo "Component registry already up to date."
-              exit 0
-            fi
-
-            git commit -m "chore: update reader component registry [skip ci]"
-            if git push origin "HEAD:refs/heads/$TARGET_BRANCH"; then
-              echo "Component registry updated successfully."
-              exit 0
-            fi
-
-            echo "Push raced with another branch update; retrying from remote HEAD."
-            sleep "$attempt"
-          done
-
-          echo "Failed to update component registry after 5 attempts." >&2
-          exit 1
+          CHANNEL="$(cat components/reader/.release-channel)"
+          COMPONENT_TAG="$(cat components/reader/.release-tag)"
+          if [ "$CHANNEL" = "dev" ]; then REGISTRY_TAG=COMPONENT-REGISTRY-DEV
+          else REGISTRY_TAG=COMPONENT-REGISTRY-STABLE; fi
+          REGISTRY_FILE="$RUNNER_TEMP/components-registry.json"
+          if gh release view "$REGISTRY_TAG" >/dev/null 2>&1; then
+            gh release download "$REGISTRY_TAG" --pattern components-registry.json --dir "$RUNNER_TEMP"
+          else
+            cp components/registry.json "$REGISTRY_FILE"
+          fi
+          node - "$REGISTRY_FILE" "$CHANNEL" "$GITHUB_SHA" "$COMPONENT_TAG" <<'NODE'
+          const fs = require('fs')
+          const [file, channel, commit, tag] = process.argv.slice(2)
+          const registry = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const item = registry.components.find(x => x.id === 'hyperfile.reader')
+          if (!item) throw new Error('hyperfile.reader missing from registry')
+          item.updatedAt = new Date().toISOString()
+          if (channel === 'dev') { item.latestDevTag = tag; item.latestDevCommit = commit }
+          else { item.latestStableTag = tag; item.latestStableCommit = commit }
+          registry.generatedAt = item.updatedAt
+          fs.writeFileSync(file, JSON.stringify(registry, null, 2) + '\n')
+          NODE
+          if gh release view "$REGISTRY_TAG" >/dev/null 2>&1; then
+            gh release upload "$REGISTRY_TAG" "$REGISTRY_FILE" --clobber
+          elif [ "$CHANNEL" = dev ]; then
+            gh release create "$REGISTRY_TAG" "$REGISTRY_FILE" --target "$GITHUB_SHA" --prerelease --title "$REGISTRY_TAG" --notes "Component registry development channel."
+          else
+            gh release create "$REGISTRY_TAG" "$REGISTRY_FILE" --target "$GITHUB_SHA" --title "$REGISTRY_TAG" --notes "Component registry stable channel."
+          fi
+          gh release download "$REGISTRY_TAG" --pattern components-registry.json --dir "$RUNNER_TEMP/verify"
+          node - "$RUNNER_TEMP/verify/components-registry.json" "$CHANNEL" "$GITHUB_SHA" <<'NODE'
+          const fs = require('fs')
+          const [file, channel, expected] = process.argv.slice(2)
+          const registry = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const item = registry.components.find(x => x.id === 'hyperfile.reader')
+          const actual = channel === 'dev' ? item?.latestDevCommit : item?.latestStableCommit
+          if (String(actual || '').toLowerCase() !== expected.toLowerCase()) throw new Error('Published registry commit does not match workflow SHA')
+          NODE

@@ -1330,9 +1330,10 @@ export default {
         }
                 if (this.appStoreChannel === 'dev') {
   // Built-in components are distributed through the same Apps Gallery list.
-          const componentRegistryBranch = 'feature/hyperapps-runtime'
           const componentRegistryPath = dir + '/components-registry.json'
-          await this.appStoreFetchFile('https://raw.githubusercontent.com/yizigezi/hyperfile/' + componentRegistryBranch + '/components/registry.json', componentRegistryPath, 90)
+          const componentRegistryTag = this.appStoreChannel === 'dev' ? 'COMPONENT-REGISTRY-DEV' : 'COMPONENT-REGISTRY-STABLE'
+          const componentRegistryUrl = 'https://github.com/yizigezi/hyperfile/releases/download/' + componentRegistryTag + '/components-registry.json'
+          await this.appStoreFetchFile(componentRegistryUrl, componentRegistryPath, 90)
           const componentRegistry = JSON.parse(String(await fs.readFile(componentRegistryPath) || '{}'))
           const components = Array.isArray(componentRegistry.components) ? componentRegistry.components : []
           // Migrate the previous component manager's install record into the shared Apps Gallery registry.
