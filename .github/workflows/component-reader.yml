@@ -111,6 +111,26 @@ jobs:
           else
             gh release create "$TAG" HyperReader.amr release-manifest.json SHA256SUMS --target "$GITHUB_SHA" --title "$TAG" --notes "Rolling stable channel build. Commit: $GITHUB_SHA"
           fi
+      - name: Verify published component release manifest
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          TAG="$(cat components/reader/.release-tag)"
+          VERIFY_DIR="$RUNNER_TEMP/component-release-verify"
+          mkdir -p "$VERIFY_DIR"
+          gh release download "$TAG" --pattern release-manifest.json --dir "$VERIFY_DIR"
+          node - "$VERIFY_DIR/release-manifest.json" "$GITHUB_SHA" <<'NODE'
+          const fs = require('fs')
+          const [file, expected] = process.argv.slice(2)
+          const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const actual = String(manifest.build?.commit || '').toLowerCase()
+          if (actual !== expected.toLowerCase()) {
+            throw new Error('Published release manifest commit mismatch: expected ' + expected + ', got ' + actual)
+          }
+          NODE
       - name: Publish component registry release
         if: github.event_name != 'pull_request'
         env:
@@ -148,6 +168,7 @@ jobs:
           else
             gh release create "$REGISTRY_TAG" "$REGISTRY_FILE" --target "$GITHUB_SHA" --title "$REGISTRY_TAG" --notes "Component registry stable channel."
           fi
+          mkdir -p "$RUNNER_TEMP/verify"
           gh release download "$REGISTRY_TAG" --pattern components-registry.json --dir "$RUNNER_TEMP/verify"
           node - "$RUNNER_TEMP/verify/components-registry.json" "$CHANNEL" "$GITHUB_SHA" <<'NODE'
           const fs = require('fs')
