@@ -3,7 +3,7 @@ name: Build Reader Component
 on:
   push:
     branches: [master, 'feature/**']
-    paths: ["components/reader/**"]
+    paths: ["components/reader/**", ".github/workflows/component-reader.yml"]
   pull_request:
     branches: [master, 'feature/**']
     paths: ["components/reader/**"]
@@ -67,6 +67,22 @@ jobs:
           sha256sum HyperReader.amr release-manifest.json > SHA256SUMS
           echo "$CHANNEL" > .release-channel
           echo "$TAG" > .release-tag
+      - name: Validate release manifest against source commit
+        if: github.event_name != 'pull_request'
+        working-directory: components/reader
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('fs')
+          const manifest = JSON.parse(fs.readFileSync('release-manifest.json', 'utf8'))
+          const expected = process.env.GITHUB_SHA.toLowerCase()
+          if (manifest.build?.commit?.toLowerCase() !== expected) throw new Error('release manifest commit does not match workflow source SHA')
+          if (manifest.id !== 'hyperfile.reader' || String(manifest.appId) !== '8026111800000011') throw new Error('release manifest identity mismatch')
+          if (manifest.channel !== (process.env.GITHUB_REF_NAME === 'master' ? 'stable' : 'dev')) throw new Error('release manifest channel mismatch')
+          if (!manifest.platform?.includes('youdao-x5') || !manifest.architecture?.includes('armv7hf')) throw new Error('release manifest target mismatch')
+          NODE
       - uses: actions/upload-artifact@v4
         with:
           name: hyperreader-amr
