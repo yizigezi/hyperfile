@@ -1,3 +1,4 @@
+# Component package and registry metadata are published as separate GitHub Releases.
 name: Build Reader Component
 
 on:
